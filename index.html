@@ -488,11 +488,19 @@
       <div class="guide-list">
         <div class="guide-row">
           <span class="g-num">1</span>
-          <span><strong>골프채 백스윙 샷</strong> — 화면을 뒤로 당기면 골프채가 뒤로 빠지며 각도와 파워가 보입니다.</span>
+          <span><strong>힘 조절 &amp; 정밀 조준</strong> — 공이나 화면을 <strong>날아갈 반대 방향으로 길게 당길수록 파워(1~100%)</strong>가 세집니다. 클럽 위 빨간 선과 점선이 정확히 일치한 상태에서 손을 떼면 샷! (취소하려면 손가락을 공 쪽으로 다시 모아서 떼세요.)</span>
         </div>
         <div class="guide-row">
           <span class="g-num">2</span>
-          <span><strong>해저드 주의</strong> — <strong>BUNKER(모래)</strong>는 공이 급격히 느려지고, <strong>WATER(해저드)</strong>에 빠지면 +1 벌타입니다.</span>
+          <span><strong>러프 &amp; OB(+1 벌타)</strong> — 페어웨이 밖 <strong>짙은 러프</strong>는 공이 덜 구르고, 흰색 점선 <strong>OB 라인 밖</strong>이나 <strong>워터 해저드</strong>에 빠지면 +1 벌타 후 이전 위치로 돌아갑니다.</span>
+        </div>
+        <div class="guide-row">
+          <span class="g-num">3</span>
+          <span><strong>벙커 &amp; 그린 경사</strong> — <strong>모래 벙커</strong>는 공을 급감속시키며, 3~6번 홀 그린은 경사 화살표 방향으로 공이 휘어지니 여유를 두고 겨냥하세요.</span>
+        </div>
+        <div class="guide-row">
+          <span class="g-num">4</span>
+          <span><strong>돌발 변수</strong> — 숲속 동물(다람쥐·사슴 등)에 맞으면 공이 튕겨 나가니 타이밍을 노려 치세요!</span>
         </div>
       </div>
       <button class="btn-primary" id="startBtn">🏌️‍♂️ 선택한 골퍼로 티오프!</button>
@@ -2047,6 +2055,9 @@
       el("holeModal").classList.add("hidden");
       el("exitModal").classList.remove("hidden");
       try { window.close(); } catch (e) {}
+      if (window.history.length > 1) {
+        setTimeout(() => { try { window.history.back(); } catch (e) {} }, 120);
+      }
     }
 
     el("fullExitBtn").addEventListener("click", performFullExit);
