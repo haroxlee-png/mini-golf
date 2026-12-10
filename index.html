@@ -439,15 +439,35 @@
       return audioCtx;
     }
 
+    let femaleKoVoice = null;
+    function pickFemaleVoice() {
+      if (!("speechSynthesis" in window)) return;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const ko = voices.filter((v) => (v.lang || "").toLowerCase().startsWith("ko"));
+      const femaleHint = /female|woman|여성|yuna|유나|sora|소라|sunhi|sun-hi|선희|heami|해미|jiyoung|지영|seoyeon|서연|aria|jenny|ko-kr-x-ism|ko-kr-x-koc/i;
+      const maleHint = /male|man|남성|injoon|인준|hyunsu|현수|bongjin|봉진|gookmin|국민/i;
+      femaleKoVoice =
+        ko.find((v) => femaleHint.test(v.name)) ||
+        ko.find((v) => !maleHint.test(v.name)) ||
+        ko[0] ||
+        null;
+    }
+    if ("speechSynthesis" in window) {
+      pickFemaleVoice();
+      window.speechSynthesis.onvoiceschanged = pickFemaleVoice;
+    }
+
     function speakKo(text) {
       if (!soundOn) return;
       try {
         if ("speechSynthesis" in window) {
+          if (!femaleKoVoice) pickFemaleVoice();
           window.speechSynthesis.cancel();
           const u = new SpeechSynthesisUtterance(text);
           u.lang = "ko-KR";
-          u.rate = 1.08;
-          u.pitch = 1.1;
+          if (femaleKoVoice) u.voice = femaleKoVoice;
+          u.rate = 1.04;
+          u.pitch = 1.28;
           window.speechSynthesis.speak(u);
         }
       } catch (e) {}
@@ -509,25 +529,23 @@
       const ac = ensureAudio();
       if (ac) {
         try {
-          // Splash noise
-          playNoise(0.38, 650, 0.7, 0.25, 0);
-          playNoise(0.28, 1300, 1.1, 0.16, 0.06);
-          // Falling scream slide
+          playNoise(0.38, 650, 0.7, 0.24, 0);
+          playNoise(0.28, 1300, 1.1, 0.15, 0.06);
           const t0 = ac.currentTime + 0.02;
           const osc = ac.createOscillator();
           const gain = ac.createGain();
-          osc.type = "sawtooth";
-          osc.frequency.setValueAtTime(680, t0);
-          osc.frequency.exponentialRampToValueAtTime(160, t0 + 0.52);
-          gain.gain.setValueAtTime(0.14, t0);
-          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.54);
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(760, t0);
+          osc.frequency.exponentialRampToValueAtTime(240, t0 + 0.45);
+          gain.gain.setValueAtTime(0.12, t0);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.47);
           osc.connect(gain);
           gain.connect(ac.destination);
           osc.start(t0);
-          osc.stop(t0 + 0.55);
+          osc.stop(t0 + 0.48);
         } catch (e) {}
       }
-      speakKo("으아악! 해저드!");
+      speakKo("어머! 해저드예요! 한 타 벌타!");
     }
 
     function playSandSound() {
@@ -549,30 +567,30 @@
       playCupRattle();
       if (kind === "holeinone") {
         [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.22, "triangle", 0.14, 0.1 + i * 0.08));
-        setTimeout(() => speakKo("홀인원! 대박입니다!"), 320);
+        setTimeout(() => speakKo("와! 홀인원! 정말 대단해요!"), 320);
       } else if (kind === "eagle") {
         [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.2, "triangle", 0.13, 0.1 + i * 0.09));
-        setTimeout(() => speakKo("나이스 이글!"), 300);
+        setTimeout(() => speakKo("우와! 나이스 이글!"), 300);
       } else if (kind === "birdie") {
         [587, 740, 880, 1174].forEach((f, i) => playTone(f, 0.18, "sine", 0.13, 0.1 + i * 0.08));
-        setTimeout(() => speakKo("나이스 버디!"), 260);
+        setTimeout(() => speakKo("나이스 버디! 멋져요!"), 260);
       } else if (kind === "par") {
         playTone(587, 0.14, "sine", 0.11, 0.12);
         playTone(784, 0.2, "sine", 0.11, 0.22);
         setTimeout(() => speakKo("나이스 파!"), 240);
       } else {
-        // Bogey / over par comic trombone
-        [370, 349, 330, 293].forEach((f, i) => playTone(f, 0.18, "sawtooth", 0.08, 0.12 + i * 0.13));
+        [370, 349, 330, 293].forEach((f, i) => playTone(f, 0.18, "triangle", 0.08, 0.12 + i * 0.13));
+        setTimeout(() => speakKo("아쉽네요, 다음 홀에서 만회해요!"), 320);
       }
     }
 
     function playFinalSound(rel) {
       if (rel <= 0) {
         [523, 659, 784, 1046, 784, 1046].forEach((f, i) => playTone(f, 0.2, "triangle", 0.14, i * 0.1));
-        setTimeout(() => speakKo("언더파 우승! 훌륭합니다!"), 450);
+        setTimeout(() => speakKo("언더파 우승! 정말 최고예요!"), 450);
       } else {
         [440, 523, 659, 587].forEach((f, i) => playTone(f, 0.18, "sine", 0.11, i * 0.12));
-        setTimeout(() => speakKo("라운딩 수고하셨습니다!"), 420);
+        setTimeout(() => speakKo("수고하셨습니다! 재미있으셨나요?"), 420);
       }
     }
 
