@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#071912" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="미니골프" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>터치 미니골프 챌린지</title>
+  <style>
+    :root {
+      --bg: #071912;
+      --panel: rgba(11, 30, 22, 0.92);
+      --border: rgba(245, 196, 81, 0.3);
+      --gold: #f5c451;
+      --emerald: #10d981;
+      --text: #f8fafc;
+      --muted: rgba(226, 232, 240, 0.75);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(16, 217, 129, 0.16), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+      overflow-x: hidden;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 12px 12px calc(24px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hud {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .hole-tag {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12.5px;
+      font-weight: 800;
+      background: var(--emerald);
+      color: #071912;
+      padding: 4px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .par-tag {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold);
+      white-space: nowrap;
+    }
+
+    .golfer-badge {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .stat-box {
+      text-align: right;
+      line-height: 1.15;
+    }
+    .stat-label {
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .stat-val {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .btn-mini {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      border-radius: 10px;
+      padding: 6px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-mini.sound-off {
+      opacity: 0.55;
+    }
+
+    .stage-card {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 10px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 14px;
+      touch-action: none;
+      background: #14532d;
+    }
+
+    .hint-bar {
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted);
+      padding: 2px 6px;
+      word-break: keep-all;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 15, 11, 0.88);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20;
+      overflow-y: auto;
+    }
+    .overlay.hidden { display: none; }
+
+    .modal {
+      width: 100%;
+      max-width: 450px;
+      background: #0c2219;
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal h1, .modal h2 {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 800;
+      line-height: 1.35;
+      word-break: keep-all;
+    }
+
+    .modal p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+      word-break: keep-all;
+    }
+
+    .guide-list {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .guide-row {
+      display: flex;
+      gap: 8px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      word-break: keep-all;
+    }
+    .g-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: rgba(245, 196, 81, 0.22);
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .golfer-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .golfer-card {
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 14px;
+      padding: 10px 8px;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      text-align: left;
+      min-width: 0;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .golfer-card.active {
+      border-color: var(--gold);
+      background: rgba(245, 196, 81, 0.14);
+    }
+    .golfer-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .golfer-info {
+      min-width: 0;
+    }
+    .golfer-name {
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .golfer-trait {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      padding: 14px 14px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #071912;
+      background: linear-gradient(135deg, #f5c451, #ffe08a);
+      cursor: pointer;
+    }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-share {
+      width: 100%;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 16px;
+      padding: 13px 14px;
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+    }
+    .btn-share:active { transform: scale(0.98); }
+
+    .toast {
+      font-size: 12px;
+      color: #6ee7b7;
+      min-height: 16px;
+    }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .sc-cell {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 8px 6px;
+      font-size: 12px;
+    }
+    .sc-cell strong {
+      display: block;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 14px;
+      margin-top: 2px;
+      color: var(--gold);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hud">
+      <div class="hud-left">
+        <span class="hole-tag" id="holeTag">HOLE 1/6</span>
+        <span class="par-tag" id="parTag">PAR 2</span>
+        <span class="golfer-badge" id="golferBadge">🏌️‍♂️ 박프로</span>
+      </div>
+      <div class="hud-right">
+        <div class="stat-box">
+          <div class="stat-label">타수</div>
+          <div class="stat-val" id="strokesVal">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">합계</div>
+          <div class="stat-val" id="totalVal">E</div>
+        </div>
+        <button class="btn-mini" id="soundBtn">🔊</button>
+        <button class="btn-mini" id="resetHoleBtn">재시도</button>
+      </div>
+    </div>
+
+    <div class="stage-card">
+      <canvas id="golfCanvas" width="380" height="540"></canvas>
+    </div>
+
+    <div class="hint-bar" id="hintBar">화면을 뒤로 당기면 골퍼와 골프채가 백스윙합니다!</div>
+  </div>
+
+  <!-- INTRO MODAL -->
+  <div class="overlay" id="introModal">
+    <div class="modal">
+      <div style="font-size:32px;">⛳</div>
+      <h1>터치 미니골프 챌린지</h1>
+      <p>골퍼를 선택하고, 6개 코스의 벙커·워터·장애물을 공략하세요!</p>
+
+      <div style="text-align:left;font-size:12px;font-weight:800;color:var(--gold);">출전 골퍼 선택</div>
+      <div class="golfer-grid" id="golferGrid"></div>
+
+      <div class="guide-list">
+        <div class="guide-row">
+          <span class="g-num">1</span>
+          <span><strong>골프채 백스윙 샷</strong> — 화면을 뒤로 당기면 골프채가 뒤로 빠지며 각도와 파워가 보입니다.</span>
+        </div>
+        <div class="guide-row">
+          <span class="g-num">2</span>
+          <span><strong>해저드 주의</strong> — <strong>BUNKER(모래)</strong>는 공이 급격히 느려지고, <strong>WATER(해저드)</strong>에 빠지면 +1 벌타입니다.</span>
+        </div>
+      </div>
+      <button class="btn-primary" id="startBtn">🏌️‍♂️ 선택한 골퍼로 티오프!</button>
+    </div>
+  </div>
+
+  <!-- HOLE COMPLETE MODAL -->
+  <div class="overlay hidden" id="holeModal">
+    <div class="modal">
+      <div style="font-size:38px;" id="holeEmoji">🎉</div>
+      <h2 id="holeTitle">버디!</h2>
+      <p id="holeSub">2타 만에 홀인했습니다.</p>
+      <button class="btn-primary" id="nextHoleBtn">다음 홀로 이동 →</button>
+    </div>
+  </div>
+
+  <!-- FINAL RESULT MODAL -->
+  <div class="overlay hidden" id="finalModal">
+    <div class="modal">
+      <div style="font-size:40px;">🏆</div>
+      <h2>6홀 라운딩 완료!</h2>
+      <p id="finalSummary"></p>
+      <div class="score-grid" id="finalGrid"></div>
+      <button class="btn-share" id="shareResultBtn">📤 내 타수 자랑 &amp; 친구에게 공유하기</button>
+      <button class="btn-primary" id="playAgainBtn">✨ 골퍼 다시 고르기</button>
+      <div class="toast" id="shareToast"></div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("golfCanvas");
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width;
+    const H = canvas.height;
+    const BALL_R = 9.5;
+    const CUP_R = 14;
+
+    const GOLFERS = [
+      { id: "park", name: "박프로", emoji: "🏌️‍♂️", trait: "밸런스 올라운더", shirt: "#1d4ed8", hat: "#f8fafc", club: "#cbd5e1", powerMul: 1.0, control: 1.0 },
+      { id: "kim", name: "김프로", emoji: "🏌️‍♀️", trait: "정교한 퍼팅 장인", shirt: "#be185d", hat: "#fef3c7", club: "#fbbf24", powerMul: 0.96, control: 1.08 },
+      { id: "lee", name: "이장타", emoji: "💪", trait: "파워 110% 장타자", shirt: "#b91c1c", hat: "#1e293b", club: "#f87171", powerMul: 1.12, control: 0.95 },
+      { id: "choi", name: "최고수", emoji: "🕶️", trait: "싱글 숏게임 마스터", shirt: "#047857", hat: "#0f172a", club: "#34d399", powerMul: 1.02, control: 1.05 }
+    ];
+
+    let selectedGolfer = GOLFERS[0];
+
+    let soundOn = true;
+    let audioCtx = null;
+    function ensureAudio() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function speakKo(text) {
+      if (!soundOn) return;
+      try {
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = "ko-KR";
+          u.rate = 1.08;
+          u.pitch = 1.1;
+          window.speechSynthesis.speak(u);
+        }
+      } catch (e) {}
+    }
+
+    function playTone(freq, dur, type = "sine", vol = 0.1, delay = 0) {
+      if (!soundOn) return;
+      const ac = ensureAudio();
+      if (!ac) return;
+      try {
+        const t0 = ac.currentTime + delay;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(vol, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur);
+      } catch (e) {}
+    }
+
+    function playNoise(dur, filterFreq, q = 1, vol = 0.15, delay = 0) {
+      if (!soundOn) return;
+      const ac = ensureAudio();
+      if (!ac) return;
+      try {
+        const t0 = ac.currentTime + delay;
+        const len = Math.floor(ac.sampleRate * dur);
+        const buf = ac.createBuffer(1, len, ac.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        const filter = ac.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(filterFreq, t0);
+        filter.Q.value = q;
+        const gain = ac.createGain();
+        gain.gain.setValueAtTime(vol, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ac.destination);
+        src.start(t0);
+        src.stop(t0 + dur);
+      } catch (e) {}
+    }
+
+    function playShotSound() {
+      playTone(170, 0.09, "triangle", 0.16);
+      playNoise(0.06, 900, 1.2, 0.12);
+    }
+
+    function playWaterHazardSound() {
+      if (!soundOn) return;
+      const ac = ensureAudio();
+      if (ac) {
+        try {
+          // Splash noise
+          playNoise(0.38, 650, 0.7, 0.25, 0);
+          playNoise(0.28, 1300, 1.1, 0.16, 0.06);
+          // Falling scream slide
+          const t0 = ac.currentTime + 0.02;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(680, t0);
+          osc.frequency.exponentialRampToValueAtTime(160, t0 + 0.52);
+          gain.gain.setValueAtTime(0.14, t0);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.54);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.55);
+        } catch (e) {}
+      }
+      speakKo("으아악! 해저드!");
+    }
+
+    function playSandSound() {
+      playNoise(0.18, 2200, 1.8, 0.09, 0);
+    }
+
+    function playBoostSound() {
+      playTone(330, 0.1, "sine", 0.1, 0);
+      playTone(494, 0.1, "sine", 0.1, 0.06);
+      playTone(659, 0.15, "sine", 0.12, 0.12);
+    }
+
+    function playCupRattle() {
+      playTone(520, 0.06, "triangle", 0.1, 0);
+      playTone(680, 0.07, "triangle", 0.1, 0.05);
+    }
+
+    function playHoleResultSound(kind) {
+      playCupRattle();
+      if (kind === "holeinone") {
+        [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.22, "triangle", 0.14, 0.1 + i * 0.08));
+        setTimeout(() => speakKo("홀인원! 대박입니다!"), 320);
+      } else if (kind === "eagle") {
+        [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.2, "triangle", 0.13, 0.1 + i * 0.09));
+        setTimeout(() => speakKo("나이스 이글!"), 300);
+      } else if (kind === "birdie") {
+        [587, 740, 880, 1174].forEach((f, i) => playTone(f, 0.18, "sine", 0.13, 0.1 + i * 0.08));
+        setTimeout(() => speakKo("나이스 버디!"), 260);
+      } else if (kind === "par") {
+        playTone(587, 0.14, "sine", 0.11, 0.12);
+        playTone(784, 0.2, "sine", 0.11, 0.22);
+        setTimeout(() => speakKo("나이스 파!"), 240);
+      } else {
+        // Bogey / over par comic trombone
+        [370, 349, 330, 293].forEach((f, i) => playTone(f, 0.18, "sawtooth", 0.08, 0.12 + i * 0.13));
+      }
+    }
+
+    function playFinalSound(rel) {
+      if (rel <= 0) {
+        [523, 659, 784, 1046, 784, 1046].forEach((f, i) => playTone(f, 0.2, "triangle", 0.14, i * 0.1));
+        setTimeout(() => speakKo("언더파 우승! 훌륭합니다!"), 450);
+      } else {
+        [440, 523, 659, 587].forEach((f, i) => playTone(f, 0.18, "sine", 0.11, i * 0.12));
+        setTimeout(() => speakKo("라운딩 수고하셨습니다!"), 420);
+      }
+    }
+
+    const COURSES = [
+      {
+        par: 2,
+        hint: "1번 홀: 가볍게 직선 퍼팅으로 감을 잡아 보세요!",
+        ball: { x: 190, y: 465 },
+        cup: { x: 190, y: 95 },
+        walls: [
+          { x: 60, y: 40, w: 260, h: 16 },
+          { x: 60, y: 40, w: 16, h: 460 },
+          { x: 304, y: 40, w: 16, h: 460 },
+          { x: 60, y: 484, w: 260, h: 16 }
+        ],
+        sand: [],
+        water: [],
+        movers: [],
+        boosts: []
+      },
+      {
+        par: 3,
+        hint: "2번 홀: 벽을 이용해 각도를 꺾는 뱅크샷 코스!",
+        ball: { x: 100, y: 455 },
+        cup: { x: 285, y: 105 },
+        walls: [
+          { x: 40, y: 40, w: 300, h: 16 },
+          { x: 40, y: 40, w: 16, h: 460 },
+          { x: 324, y: 40, w: 16, h: 460 },
+          { x: 40, y: 484, w: 300, h: 16 },
+          { x: 56, y: 255, w: 185, h: 18 }
+        ],
+        sand: [{ x: 245, y: 310, w: 70, h: 80 }],
+        water: [],
+        movers: [],
+        boosts: []
+      },
+      {
+        par: 3,
+        hint: "3번 홀: 양쪽 BUNKER(모래) 사이를 정확히 노리세요!",
+        ball: { x: 190, y: 465 },
+        cup: { x: 190, y: 95 },
+        walls: [
+          { x: 45, y: 40, w: 290, h: 16 },
+          { x: 45, y: 40, w: 16, h: 460 },
+          { x: 319, y: 40, w: 16, h: 460 },
+          { x: 45, y: 484, w: 290, h: 16 },
+          { x: 135, y: 205, w: 110, h: 18 }
+        ],
+        sand: [
+          { x: 68, y: 265, w: 95, h: 85 },
+          { x: 217, y: 265, w: 95, h: 85 }
+        ],
+        water: [],
+        movers: [],
+        boosts: []
+      },
+      {
+        par: 3,
+        hint: "4번 홀: WATER 해저드에 빠지면 +1 벌타입니다!",
+        ball: { x: 95, y: 460 },
+        cup: { x: 285, y: 95 },
+        walls: [
+          { x: 40, y: 40, w: 300, h: 16 },
+          { x: 40, y: 40, w: 16, h: 460 },
+          { x: 324, y: 40, w: 16, h: 460 },
+          { x: 40, y: 484, w: 300, h: 16 }
+        ],
+        sand: [],
+        water: [
+          { x: 150, y: 220, w: 174, h: 95 },
+          { x: 56, y: 120, w: 95, h: 65 }
+        ],
+        movers: [],
+        boosts: []
+      },
+      {
+        par: 3,
+        hint: "5번 홀: 움직이는 게이트 타이밍을 맞춰 통과하세요!",
+        ball: { x: 190, y: 465 },
+        cup: { x: 190, y: 92 },
+        walls: [
+          { x: 45, y: 40, w: 290, h: 16 },
+          { x: 45, y: 40, w: 16, h: 460 },
+          { x: 319, y: 40, w: 16, h: 460 },
+          { x: 45, y: 484, w: 290, h: 16 }
+        ],
+        sand: [{ x: 145, y: 150, w: 90, h: 45 }],
+        water: [{ x: 61, y: 290, w: 72, h: 70 }, { x: 247, y: 290, w: 72, h: 70 }],
+        movers: [
+          { x: 140, y: 235, w: 100, h: 16, minX: 65, maxX: 215, vx: 2.1 }
+        ],
+        boosts: []
+      },
+      {
+        par: 4,
+        hint: "6번 홀(파이널): BOOST 가속 패드를 밟고 언더파에 도전하세요!",
+        ball: { x: 85, y: 462 },
+        cup: { x: 290, y: 92 },
+        walls: [
+          { x: 35, y: 40, w: 310, h: 16 },
+          { x: 35, y: 40, w: 16, h: 460 },
+          { x: 329, y: 40, w: 16, h: 460 },
+          { x: 35, y: 484, w: 310, h: 16 },
+          { x: 155, y: 315, w: 18, h: 169 },
+          { x: 155, y: 56, w: 18, h: 155 }
+        ],
+        sand: [{ x: 225, y: 165, w: 80, h: 55 }],
+        water: [{ x: 210, y: 355, w: 119, h: 70 }],
+        movers: [{ x: 75, y: 245, w: 75, h: 16, minX: 55, maxX: 245, vx: 2.4 }],
+        boosts: [{ x: 82, y: 340, w: 46, h: 62, fx: 0, fy: -0.45 }]
+      }
+    ];
+
+    let holeIdx = 0;
+    let strokes = 0;
+    let holeScores = [];
+    let ball = { x: 0, y: 0, vx: 0, vy: 0, spin: 0 };
+    let safePos = { x: 0, y: 0 };
+    let trail = [];
+    let movers = [];
+    let dragging = false;
+    let dragStart = null;
+    let dragCurr = null;
+    let swingAnim = { active: false, ang: -Math.PI / 2, t: 0 };
+    let holeDone = false;
+    let particles = [];
+    let animTick = 0;
+
+    const el = (id) => document.getElementById(id);
+
+    function renderGolferCards() {
+      const grid = el("golferGrid");
+      grid.innerHTML = "";
+      GOLFERS.forEach((g) => {
+        const card = document.createElement("button");
+        card.className = "golfer-card" + (selectedGolfer.id === g.id ? " active" : "");
+        card.innerHTML = `
+          <div class="golfer-avatar" style="background:${g.shirt};border:2px solid ${g.hat};">${g.emoji}</div>
+          <div class="golfer-info">
+            <div class="golfer-name">${g.name}</div>
+            <div class="golfer-trait">${g.trait}</div>
+          </div>
+        `;
+        card.addEventListener("click", () => {
+          selectedGolfer = g;
+          renderGolferCards();
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function loadHole(idx) {
+      holeIdx = idx;
+      const c = COURSES[idx];
+      ball = { x: c.ball.x, y: c.ball.y, vx: 0, vy: 0, spin: 0 };
+      safePos = { x: c.ball.x, y: c.ball.y };
+      trail = [];
+      movers = c.movers.map((m) => ({ ...m }));
+      strokes = 0;
+      holeDone = false;
+      particles = [];
+      updateHUD();
+      el("hintBar").textContent = c.hint;
+    }
+
+    function formatRelPar(diff) {
+      if (diff === 0) return "E";
+      return diff > 0 ? `+${diff}` : `${diff}`;
+    }
+
+    function updateHUD() {
+      const c = COURSES[holeIdx];
+      el("holeTag").textContent = `HOLE ${holeIdx + 1}/${COURSES.length}`;
+      el("parTag").textContent = `PAR ${c.par}`;
+      el("golferBadge").textContent = `${selectedGolfer.emoji} ${selectedGolfer.name}`;
+      el("strokesVal").textContent = String(strokes);
+
+      const donePar = holeScores.reduce((s, v, i) => s + COURSES[i].par, 0);
+      const doneStr = holeScores.reduce((s, v) => s + v, 0);
+      el("totalVal").textContent = formatRelPar(doneStr - donePar);
+    }
+
+    function isMoving() {
+      return Math.hypot(ball.vx, ball.vy) > 0.08;
+    }
+
+    function pointInRect(px, py, r) {
+      return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
+    }
+
+    function collideRect(rect) {
+      const closestX = Math.max(rect.x, Math.min(ball.x, rect.x + rect.w));
+      const closestY = Math.max(rect.y, Math.min(ball.y, rect.y + rect.h));
+      const dx = ball.x - closestX;
+      const dy = ball.y - closestY;
+      const dist = Math.hypot(dx, dy);
+      if (dist < BALL_R && dist > 0.0001) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const overlap = BALL_R - dist;
+        ball.x += nx * overlap;
+        ball.y += ny * overlap;
+        const dot = ball.vx * nx + ball.vy * ny;
+        if (dot < 0) {
+          ball.vx = (ball.vx - 2 * dot * nx) * 0.82;
+          ball.vy = (ball.vy - 2 * dot * ny) * 0.82;
+          playTone(260, 0.06, "triangle", 0.06);
+        }
+      }
+    }
+
+    function spawnParticles(x, y, color, count = 16) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 1 + Math.random() * 3.5;
+        particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, color });
+      }
+    }
+
+    let lastSandSound = 0;
+    let lastBoostSound = 0;
+
+    function updatePhysics() {
+      const c = COURSES[holeIdx];
+      animTick += 0.07;
+
+      if (swingAnim.active) {
+        swingAnim.t += 0.16;
+        if (swingAnim.t >= 1) swingAnim.active = false;
+      }
+
+      movers.forEach((m) => {
+        m.x += m.vx;
+        if (m.x <= m.minX) { m.x = m.minX; m.vx *= -1; }
+        if (m.x >= m.maxX) { m.x = m.maxX; m.vx *= -1; }
+      });
+
+      particles.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.025;
+      });
+      particles = particles.filter((p) => p.life > 0);
+
+      if (holeDone) return;
+
+      if (isMoving()) {
+        trail.push({ x: ball.x, y: ball.y, alpha: 0.45 });
+        if (trail.length > 14) trail.shift();
+        ball.spin += Math.hypot(ball.vx, ball.vy) * 0.12;
+      } else if (trail.length > 0) {
+        trail.shift();
+      }
+      trail.forEach((t) => { t.alpha *= 0.88; });
+
+      const steps = 3;
+      for (let s = 0; s < steps; s++) {
+        ball.x += ball.vx / steps;
+        ball.y += ball.vy / steps;
+
+        c.walls.forEach(collideRect);
+        movers.forEach(collideRect);
+
+        c.boosts.forEach((b) => {
+          if (pointInRect(ball.x, ball.y, b)) {
+            ball.vx += b.fx / steps;
+            ball.vy += b.fy / steps;
+            if (Date.now() - lastBoostSound > 450) {
+              lastBoostSound = Date.now();
+              playBoostSound();
+            }
+          }
+        });
+
+        for (const w of c.water) {
+          if (pointInRect(ball.x, ball.y, w)) {
+            spawnParticles(ball.x, ball.y, "#38bdf8", 20);
+            playWaterHazardSound();
+            ball.vx = 0;
+            ball.vy = 0;
+            ball.x = safePos.x;
+            ball.y = safePos.y;
+            trail = [];
+            strokes += 1;
+            updateHUD();
+            el("hintBar").textContent = "💦 WATER 해저드! +1 벌타 후 직전 위치로 복귀합니다.";
+            return;
+          }
+        }
+
+        const dCup = Math.hypot(ball.x - c.cup.x, ball.y - c.cup.y);
+        if (dCup < CUP_R - 1 && Math.hypot(ball.vx, ball.vy) < 9.0) {
+          holeDone = true;
+          ball.x = c.cup.x;
+          ball.y = c.cup.y;
+          ball.vx = 0;
+          ball.vy = 0;
+          spawnParticles(c.cup.x, c.cup.y, "#f5c451", 28);
+          onHoleIn();
+          return;
+        }
+      }
+
+      let friction = 0.985;
+      for (const sd of c.sand) {
+        if (pointInRect(ball.x, ball.y, sd)) {
+          friction = 0.912;
+          if (isMoving() && Date.now() - lastSandSound > 260) {
+            lastSandSound = Date.now();
+            playSandSound();
+          }
+          break;
+        }
+      }
+      ball.vx *= friction;
+      ball.vy *= friction;
+      if (Math.hypot(ball.vx, ball.vy) < 0.08) {
+        ball.vx = 0;
+        ball.vy = 0;
+      }
+    }
+
+    function onHoleIn() {
+      const c = COURSES[holeIdx];
+      holeScores.push(strokes);
+      updateHUD();
+
+      const diff = strokes - c.par;
+      let label = "나이스 파 (Par)";
+      let emoji = "⛳";
+      let kind = "par";
+      if (strokes === 1) { label = "홀인원!!"; emoji = "👑"; kind = "holeinone"; }
+      else if (diff <= -2) { label = "이글!!"; emoji = "🦅"; kind = "eagle"; }
+      else if (diff === -1) { label = "나이스 버디!"; emoji = "🐦"; kind = "birdie"; }
+      else if (diff === 1) { label = "보기"; emoji = "👍"; kind = "over"; }
+      else if (diff >= 2) { label = `+${diff} 오버`; emoji = "😅"; kind = "over"; }
+
+      playHoleResultSound(kind);
+
+      setTimeout(() => {
+        if (holeIdx + 1 < COURSES.length) {
+          el("holeEmoji").textContent = emoji;
+          el("holeTitle").textContent = `${holeIdx + 1}번 홀 · ${label}`;
+          el("holeSub").textContent = `${strokes}타 만에 홀인했습니다. (PAR ${c.par})`;
+          el("holeModal").classList.remove("hidden");
+        } else {
+          showFinal();
+        }
+      }, 480);
+    }
+
+    function showFinal() {
+      const totalPar = COURSES.reduce((s, c) => s + c.par, 0);
+      const totalStr = holeScores.reduce((s, v) => s + v, 0);
+      const rel = totalStr - totalPar;
+      const best = localStorage.getItem("golf_game_best");
+      if (best === null || totalStr < Number(best)) {
+        localStorage.setItem("golf_game_best", String(totalStr));
+      }
+      const bestNow = localStorage.getItem("golf_game_best");
+
+      el("finalSummary").textContent = `${selectedGolfer.emoji} ${selectedGolfer.name} · 총 ${totalStr}타 (${formatRelPar(rel)}) / 최고 ${bestNow}타`;
+      el("shareToast").textContent = "";
+      window._lastGolfShare = `⛳ 터치 미니골프 챌린지 6홀 완주!\n${selectedGolfer.emoji} ${selectedGolfer.name} 기록: 총 ${totalStr}타 (${formatRelPar(rel)})\n너도 몇 타 나오는지 쳐 봐!\n${window.location.href}`;
+      playFinalSound(rel);
+      const fg = el("finalGrid");
+      fg.innerHTML = "";
+      holeScores.forEach((sc, i) => {
+        const div = document.createElement("div");
+        div.className = "sc-cell";
+        div.innerHTML = `${i + 1}H (P${COURSES[i].par})<strong>${sc}타</strong>`;
+        fg.appendChild(div);
+      });
+      el("finalModal").classList.remove("hidden");
+    }
+
+    function drawGolferAndClub(aimAngle, pullDist) {
+      if (isMoving() || holeDone) return;
+      const ang = aimAngle !== null ? aimAngle : -Math.PI / 2;
+      const perp = ang + Math.PI / 2;
+
+      // Golfer standing beside the ball
+      const gx = ball.x + Math.cos(perp) * 26 - Math.cos(ang) * 4;
+      const gy = ball.y + Math.sin(perp) * 26 - Math.sin(ang) * 4;
+
+      // Golfer shadow
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.ellipse(gx + 2, gy + 4, 11, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Golfer shoulders/shirt (top-down)
+      ctx.fillStyle = selectedGolfer.shirt;
+      ctx.beginPath();
+      ctx.ellipse(gx, gy, 12, 8, ang, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.4)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Golfer cap + visor pointing toward ball
+      ctx.fillStyle = selectedGolfer.hat;
+      ctx.beginPath();
+      ctx.arc(gx, gy, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Golf club (backswing when dragging, follow-through when swinging)
+      let clubOffset = 10;
+      if (swingAnim.active) {
+        clubOffset = -18 * Math.sin(swingAnim.t * Math.PI);
+      } else if (pullDist > 0) {
+        clubOffset = 10 + (pullDist / 130) * 28;
+      }
+      const headX = ball.x - Math.cos(ang) * clubOffset;
+      const headY = ball.y - Math.sin(ang) * clubOffset;
+
+      // Shaft from golfer's hands to club head
+      ctx.strokeStyle = selectedGolfer.club;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(gx - Math.cos(perp) * 6, gy - Math.sin(perp) * 6);
+      ctx.lineTo(headX, headY);
+      ctx.stroke();
+
+      // Metallic club head
+      ctx.save();
+      ctx.translate(headX, headY);
+      ctx.rotate(ang);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(-3, -6, 6, 12);
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-3, -6, 6, 12);
+      ctx.restore();
+    }
+
+    function drawRealisticBall() {
+      if (holeDone) return;
+
+      // Motion trail
+      trail.forEach((t, idx) => {
+        ctx.fillStyle = `rgba(255, 255, 255, ${t.alpha * 0.25})`;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, BALL_R * (0.4 + (idx / trail.length) * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Drop shadow
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      ctx.beginPath();
+      ctx.arc(ball.x + 2.5, ball.y + 3.5, BALL_R, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3D sphere shading
+      const grad = ctx.createRadialGradient(
+        ball.x - BALL_R * 0.35,
+        ball.y - BALL_R * 0.35,
+        1,
+        ball.x,
+        ball.y,
+        BALL_R
+      );
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.65, "#f1f5f9");
+      grad.addColorStop(1, "#94a3b8");
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dimples (rotating with ball.spin)
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, BALL_R - 0.5, 0, Math.PI * 2);
+      ctx.clip();
+
+      ctx.fillStyle = "rgba(100, 116, 139, 0.32)";
+      for (let i = 0; i < 6; i++) {
+        const a = ball.spin + (i * Math.PI) / 3;
+        const dx = Math.cos(a) * 4.5;
+        const dy = Math.sin(a) * 4.5;
+        ctx.beginPath();
+        ctx.arc(ball.x + dx, ball.y + dy, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(ball.x + Math.cos(ball.spin) * 1.2, ball.y + Math.sin(ball.spin) * 1.2, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function draw() {
+      const c = COURSES[holeIdx];
+      // Mowed stripes background
+      ctx.fillStyle = "#166534";
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "#15803d";
+      for (let y = 0; y < H; y += 36) {
+        ctx.fillRect(0, y, W, 18);
+      }
+
+      // Sand bunkers with symbol & label
+      c.sand.forEach((s) => {
+        ctx.fillStyle = "#fde68a";
+        ctx.beginPath();
+        ctx.roundRect(s.x, s.y, s.w, s.h, 14);
+        ctx.fill();
+        ctx.strokeStyle = "#d97706";
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        // Sand ripple dots + clear BUNKER label
+        ctx.fillStyle = "rgba(180, 83, 9, 0.22)";
+        for (let sx = s.x + 12; sx < s.x + s.w - 10; sx += 14) {
+          ctx.beginPath();
+          ctx.arc(sx, s.y + 12, 1.4, 0, Math.PI * 2);
+          ctx.arc(sx + 5, s.y + s.h - 12, 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = "#92400e";
+        ctx.font = "bold 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("🏜️ 벙커", s.x + s.w / 2, s.y + s.h / 2 + 4);
+      });
+
+      // Water hazards with animated waves + clear WATER label
+      c.water.forEach((w) => {
+        ctx.fillStyle = "#0284c7";
+        ctx.beginPath();
+        ctx.roundRect(w.x, w.y, w.w, w.h, 12);
+        ctx.fill();
+        ctx.strokeStyle = "#7dd3fc";
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        // Subtle wave line
+        const shift = Math.sin(animTick) * 4;
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.45)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(w.x + 12, w.y + 16 + shift * 0.3);
+        ctx.quadraticCurveTo(w.x + w.w / 2, w.y + 10 - shift * 0.3, w.x + w.w - 12, w.y + 16 + shift * 0.3);
+        ctx.stroke();
+
+        ctx.fillStyle = "#e0f2fe";
+        ctx.font = "bold 11.5px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("🌊 해저드(+1)", w.x + w.w / 2, w.y + w.h / 2 + 5);
+      });
+
+      // Boost pads
+      c.boosts.forEach((b) => {
+        ctx.fillStyle = "rgba(16, 217, 129, 0.35)";
+        ctx.beginPath();
+        ctx.roundRect(b.x, b.y, b.w, b.h, 8);
+        ctx.fill();
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = "#ecfdf5";
+        ctx.font = "bold 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("▲▲", b.x + b.w / 2, b.y + b.h / 2 - 2);
+        ctx.fillText("BOOST", b.x + b.w / 2, b.y + b.h / 2 + 12);
+      });
+
+      // Cup
+      ctx.fillStyle = "#090d0b";
+      ctx.beginPath();
+      ctx.arc(c.cup.x, c.cup.y, CUP_R, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.4)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Walls & movers
+      [...c.walls, ...movers].forEach((w, idx) => {
+        ctx.fillStyle = idx >= c.walls.length ? "#f59e0b" : "#334155";
+        ctx.beginPath();
+        ctx.roundRect(w.x, w.y, w.w, w.h, 5);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.25)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+
+      // Aim guide + pull distance
+      let aimAngle = null;
+      let pullDist = 0;
+      if (dragging && dragStart && dragCurr && !isMoving() && !holeDone) {
+        const dx = dragStart.x - dragCurr.x;
+        const dy = dragStart.y - dragCurr.y;
+        const dist = Math.min(130, Math.hypot(dx, dy));
+        if (dist > 8) {
+          aimAngle = Math.atan2(dy, dx);
+          pullDist = dist;
+          const pct = Math.round((dist / 130) * 100);
+          ctx.save();
+          ctx.setLineDash([6, 6]);
+          ctx.strokeStyle = pct > 75 ? "#f59e0b" : "#ffffff";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(ball.x, ball.y);
+          ctx.lineTo(ball.x + Math.cos(aimAngle) * (dist * 1.15), ball.y + Math.sin(aimAngle) * (dist * 1.15));
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = "rgba(0,0,0,0.72)";
+          ctx.beginPath();
+          ctx.roundRect(ball.x - 22, ball.y - 36, 44, 20, 8);
+          ctx.fill();
+          ctx.fillStyle = "#f5c451";
+          ctx.font = "bold 11px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(`${pct}%`, ball.x, ball.y - 22);
+        }
+      }
+
+      // Draw golfer + golf club + realistic ball
+      drawGolferAndClub(swingAnim.active ? swingAnim.ang : aimAngle, pullDist);
+      drawRealisticBall();
+
+      // Flagstick
+      if (!holeDone && Math.hypot(ball.x - c.cup.x, ball.y - c.cup.y) > 42) {
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(c.cup.x, c.cup.y);
+        ctx.lineTo(c.cup.x, c.cup.y - 36);
+        ctx.stroke();
+
+        const wave = Math.sin(animTick) * 2.5;
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.moveTo(c.cup.x, c.cup.y - 36);
+        ctx.lineTo(c.cup.x + 20, c.cup.y - 29 + wave);
+        ctx.lineTo(c.cup.x, c.cup.y - 22);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Particles
+      particles.forEach((p) => {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    function loop() {
+      updatePhysics();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function getCanvasPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const t = e.touches ? e.touches[0] : e;
+      return {
+        x: ((t.clientX - rect.left) / rect.width) * W,
+        y: ((t.clientY - rect.top) / rect.height) * H
+      };
+    }
+
+    function onDown(e) {
+      if (isMoving() || holeDone) return;
+      dragging = true;
+      dragStart = getCanvasPos(e);
+      dragCurr = dragStart;
+    }
+
+    function onMove(e) {
+      if (!dragging) return;
+      dragCurr = getCanvasPos(e);
+    }
+
+    function onUp() {
+      if (!dragging) return;
+      dragging = false;
+      if (!dragStart || !dragCurr || isMoving() || holeDone) return;
+      const dx = dragStart.x - dragCurr.x;
+      const dy = dragStart.y - dragCurr.y;
+      const dist = Math.min(130, Math.hypot(dx, dy));
+      if (dist > 8) {
+        safePos = { x: ball.x, y: ball.y };
+        const power = (dist / 130) * 12.2 * selectedGolfer.powerMul;
+        const ang = Math.atan2(dy, dx);
+        swingAnim = { active: true, ang, t: 0 };
+        ball.vx = Math.cos(ang) * power;
+        ball.vy = Math.sin(ang) * power;
+        strokes += 1;
+        updateHUD();
+        playShotSound();
+      }
+      dragStart = null;
+      dragCurr = null;
+    }
+
+    canvas.addEventListener("mousedown", onDown);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    canvas.addEventListener("touchstart", onDown, { passive: true });
+    window.addEventListener("touchmove", onMove, { passive: true });
+    window.addEventListener("touchend", onUp);
+
+    el("soundBtn").addEventListener("click", () => {
+      soundOn = !soundOn;
+      el("soundBtn").textContent = soundOn ? "🔊" : "🔇";
+      el("soundBtn").classList.toggle("sound-off", !soundOn);
+      if (soundOn) {
+        ensureAudio();
+        playTone(660, 0.08, "sine", 0.1);
+      }
+    });
+
+    el("startBtn").addEventListener("click", () => {
+      ensureAudio();
+      el("introModal").classList.add("hidden");
+      holeScores = [];
+      loadHole(0);
+    });
+
+    el("nextHoleBtn").addEventListener("click", () => {
+      el("holeModal").classList.add("hidden");
+      loadHole(holeIdx + 1);
+    });
+
+    el("resetHoleBtn").addEventListener("click", () => {
+      loadHole(holeIdx);
+    });
+
+    el("shareResultBtn").addEventListener("click", async () => {
+      const txt = window._lastGolfShare || `⛳ 터치 미니골프 챌린지!\n${window.location.href}`;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: "터치 미니골프 챌린지", text: txt, url: window.location.href });
+          return;
+        } catch (e) {}
+      }
+      try {
+        await navigator.clipboard.writeText(txt);
+        el("shareToast").textContent = "기록과 링크가 복사됐어요! 카톡에 붙여넣어 보세요.";
+      } catch (e) {
+        el("shareToast").textContent = "브라우저 주소창 링크를 복사해 공유해 보세요!";
+      }
+    });
+
+    el("playAgainBtn").addEventListener("click", () => {
+      el("finalModal").classList.add("hidden");
+      el("introModal").classList.remove("hidden");
+    });
+
+    renderGolferCards();
+    loadHole(0);
+    loop();
+  </script>
+</body>
+</html>

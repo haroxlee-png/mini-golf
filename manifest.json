@@ -1,0 +1,17 @@
+{
+  "name": "터치 미니골프 챌린지",
+  "short_name": "미니골프",
+  "description": "손가락으로 당겨 치는 6홀 미니골프 챌린지",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#071912",
+  "theme_color": "#071912",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
