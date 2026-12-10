@@ -477,7 +477,7 @@
         </div>
         <div class="guide-row">
           <span class="g-num">2</span>
-          <span><strong>러프 &amp; OB(+1)</strong> — 짙은 러프는 감속, 흰색 OB선·해저드는 +1 벌타 후 복귀</span>
+          <span><strong>러프·OB·드랍</strong> — 짙은 러프는 감속, 흰색 OB선은 +1타 후 직전 자리, 워터 해저드는 +1타 후 진입 지점 옆 드랍</span>
         </div>
         <div class="guide-row">
           <span class="g-num">3</span>
@@ -1341,15 +1341,36 @@
           if (pointInRect(ball.x, ball.y, w)) {
             spawnParticles(ball.x, ball.y, "#38bdf8", 20);
             playWaterHazardSound();
+            // Real golf rule: drop near point of entry outside water hazard (+1 penalty)
+            const entryX = ball.x;
+            const entryY = ball.y;
+            const leftDist = Math.abs(entryX - w.x);
+            const rightDist = Math.abs(w.x + w.w - entryX);
+            const topDist = Math.abs(entryY - w.y);
+            const botDist = Math.abs(w.y + w.h - entryY);
+            const minDist = Math.min(leftDist, rightDist, topDist, botDist);
+            let dropX = entryX;
+            let dropY = entryY;
+            const pad = 16;
+            if (minDist === topDist) dropY = w.y - pad;
+            else if (minDist === botDist) dropY = w.y + w.h + pad;
+            else if (minDist === leftDist) dropX = w.x - pad;
+            else dropX = w.x + w.w + pad;
+            dropX = Math.max(36, Math.min(W - 36, dropX));
+            dropY = Math.max(36, Math.min(H - 36, dropY));
+
             ball.vx = 0;
             ball.vy = 0;
-            ball.x = safePos.x;
-            ball.y = safePos.y;
-            startCaddiePlace(safePos.x, safePos.y);
+            ball.x = dropX;
+            ball.y = dropY;
+            safePos = { x: dropX, y: dropY };
+            startCaddiePlace(dropX, dropY);
             trail = [];
             strokes += 1;
             updateHUD();
-            el("hintBar").textContent = "💦 WATER 해저드! +1 벌타 후 직전 위치로 복귀합니다.";
+            el("hintBar").textContent = "💦 WATER 해저드! +1 벌타 후 진입 지점 옆에 드랍했습니다.";
+            el("caddieMsg").textContent = '캐디 민지: "해저드 진입 지점 옆에 드랍해 드렸어요! (+1 벌타)"';
+            speakCaddie("워터 해저드입니다. 진입 지점 옆에 드랍해 드렸어요.");
             return;
           }
         }
