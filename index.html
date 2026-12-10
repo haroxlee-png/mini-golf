@@ -451,17 +451,17 @@
       return audioCtx;
     }
 
-    let femaleKoVoice = null;
+    let femaleEnVoice = null;
     function pickFemaleVoice() {
       if (!("speechSynthesis" in window)) return;
       const voices = window.speechSynthesis.getVoices() || [];
-      const ko = voices.filter((v) => (v.lang || "").toLowerCase().startsWith("ko"));
-      const femaleHint = /female|woman|여성|yuna|유나|sora|소라|sunhi|sun-hi|선희|heami|해미|jiyoung|지영|seoyeon|서연|aria|jenny|ko-kr-x-ism|ko-kr-x-koc/i;
-      const maleHint = /male|man|남성|injoon|인준|hyunsu|현수|bongjin|봉진|gookmin|국민/i;
-      femaleKoVoice =
-        ko.find((v) => femaleHint.test(v.name)) ||
-        ko.find((v) => !maleHint.test(v.name)) ||
-        ko[0] ||
+      const en = voices.filter((v) => (v.lang || "").toLowerCase().startsWith("en"));
+      const femaleHint = /female|woman|samantha|victoria|karen|moira|tessa|aria|jenny|ava|allison|susan|zira|google us english|en-us-x-sfg|en-us-x-iob/i;
+      const maleHint = /male|man|daniel|alex|fred|thomas|oliver|george|ryan|guy|christopher|eric/i;
+      femaleEnVoice =
+        en.find((v) => femaleHint.test(v.name)) ||
+        en.find((v) => !maleHint.test(v.name)) ||
+        en[0] ||
         null;
     }
     if ("speechSynthesis" in window) {
@@ -469,15 +469,15 @@
       window.speechSynthesis.onvoiceschanged = pickFemaleVoice;
     }
 
-    function speakKo(text, pitch = 1.2, rate = 0.98) {
+    function speakEn(text, pitch = 1.04, rate = 0.96) {
       if (!soundOn) return;
       try {
         if ("speechSynthesis" in window) {
-          if (!femaleKoVoice) pickFemaleVoice();
+          if (!femaleEnVoice) pickFemaleVoice();
           window.speechSynthesis.cancel();
           const u = new SpeechSynthesisUtterance(text);
-          u.lang = "ko-KR";
-          if (femaleKoVoice) u.voice = femaleKoVoice;
+          u.lang = "en-US";
+          if (femaleEnVoice) u.voice = femaleEnVoice;
           u.rate = rate;
           u.pitch = pitch;
           window.speechSynthesis.speak(u);
@@ -584,10 +584,10 @@
         } catch (e) {}
       }
       playCrowdBoo();
-      setTimeout(() => speakKo(pickOne([
-        "어머, 빠졌당!",
-        "아잉, 해저드!"
-      ]), 1.38, 1.08), 180);
+      setTimeout(() => speakEn(pickOne([
+        "Oh no, water hazard!",
+        "Splash! Penalty stroke."
+      ]), 1.04, 0.96), 180);
     }
 
     let lastSandSpeak = 0;
@@ -595,10 +595,7 @@
       playNoise(0.16, 2200, 1.8, 0.08, 0);
       if (Date.now() - lastSandSpeak > 2600) {
         lastSandSpeak = Date.now();
-        setTimeout(() => speakKo(pickOne([
-          "모래다~ 화이팅!",
-          "어머, 벙커예요!"
-        ]), 1.36, 1.06), 120);
+        setTimeout(() => speakEn("Into the bunker!", 1.03, 0.96), 120);
       }
     }
 
@@ -618,23 +615,23 @@
       if (kind === "holeinone") {
         playCrowdApplause();
         [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.2, "sine", 0.13, 0.1 + i * 0.07));
-        setTimeout(() => speakKo("와아! 홀인원! 최고예요!", 1.4, 1.08), 300);
+        setTimeout(() => speakEn("Unbelievable! Hole in one!", 1.06, 0.95), 300);
       } else if (kind === "eagle") {
         playCrowdApplause();
         [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.18, "sine", 0.12, 0.1 + i * 0.08));
-        setTimeout(() => speakKo("우와! 나이스 이글!", 1.38, 1.08), 280);
+        setTimeout(() => speakEn("What a shot! Nice eagle!", 1.05, 0.95), 280);
       } else if (kind === "birdie") {
         playCrowdApplause();
         [587, 740, 880, 1174].forEach((f, i) => playTone(f, 0.16, "sine", 0.12, 0.1 + i * 0.07));
-        setTimeout(() => speakKo("나이스 버디! 야호!", 1.38, 1.08), 250);
+        setTimeout(() => speakEn("Nice birdie!", 1.05, 0.95), 250);
       } else if (kind === "par") {
         playTone(587, 0.12, "sine", 0.1, 0.12);
         playTone(784, 0.18, "sine", 0.1, 0.21);
-        setTimeout(() => speakKo("나이스 파!", 1.35, 1.06), 230);
+        setTimeout(() => speakEn("Nice par!", 1.03, 0.96), 230);
       } else {
         playCrowdBoo();
         [440, 392, 349].forEach((f, i) => playTone(f, 0.16, "sine", 0.09, 0.12 + i * 0.12));
-        setTimeout(() => speakKo("아까비~ 다음 홀 화이팅!", 1.35, 1.06), 280);
+        setTimeout(() => speakEn("Tough break. Next hole!", 1.02, 0.96), 280);
       }
     }
 
@@ -642,10 +639,10 @@
       if (rel <= 0) {
         playCrowdApplause();
         [523, 659, 784, 1046, 784, 1046].forEach((f, i) => playTone(f, 0.18, "sine", 0.13, i * 0.09));
-        setTimeout(() => speakKo("우승! 너무 잘 치셨어요!", 1.38, 1.06), 420);
+        setTimeout(() => speakEn("Great round! Under par victory!", 1.05, 0.95), 420);
       } else {
         [440, 523, 659, 587].forEach((f, i) => playTone(f, 0.16, "sine", 0.1, i * 0.11));
-        setTimeout(() => speakKo("수고하셨어요! 한 판 더?", 1.36, 1.06), 400);
+        setTimeout(() => speakEn("Round complete! Well played!", 1.03, 0.95), 400);
       }
     }
 
