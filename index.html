@@ -413,6 +413,8 @@
 </head>
 <body>
   <div class="wrap">
+    <audio id="seasonAudio" loop preload="auto"></audio>
+
     <div class="hud">
       <div class="hud-row">
         <div class="hud-left">
@@ -590,17 +592,34 @@
       return audioCtx;
     }
 
+    function playSeasonTrack() {
+      const aud = el("seasonAudio");
+      if (!aud) return;
+      const targetSrc = `bgm-${selectedSeason.id}.mp3`;
+      if (!aud.src || !aud.src.endsWith(targetSrc)) {
+        aud.src = targetSrc;
+      }
+      aud.volume = 0.42;
+      if (soundOn && !document.hidden) {
+        aud.play().catch(() => {});
+      } else {
+        aud.pause();
+      }
+    }
+
     function unlockAudio() {
       const ac = ensureAudio();
-      if (!ac) return;
-      try {
-        if (ac.state === "suspended") ac.resume().catch(() => {});
-        const buf = ac.createBuffer(1, 1, 22050);
-        const src = ac.createBufferSource();
-        src.buffer = buf;
-        src.connect(ac.destination);
-        src.start(0);
-      } catch (e) {}
+      if (ac) {
+        try {
+          if (ac.state === "suspended") ac.resume().catch(() => {});
+          const buf = ac.createBuffer(1, 1, 22050);
+          const src = ac.createBufferSource();
+          src.buffer = buf;
+          src.connect(ac.destination);
+          src.start(0);
+        } catch (e) {}
+      }
+      playSeasonTrack();
     }
 
     ["touchstart", "pointerdown", "click"].forEach((ev) => {
@@ -726,68 +745,14 @@
 
     function playAmbientBreezeOrWater(hasWater) {
       if (!soundOn || !audioCtx) return;
-      playNoise(1.4, hasWater ? 520 : 340, 0.6, hasWater ? 0.028 : 0.018, 0);
+      playNoise(1.4, hasWater ? 520 : 340, 0.6, hasWater ? 0.024 : 0.015, 0);
     }
-
-    let bgmStep = 0;
-    const SEASON_SCORES = {
-      spring: {
-        tempo: 420,
-        melody: [523.25, 659.25, 783.99, 659.25, 587.33, 659.25, 523.25, 440.0, 523.25, 587.33, 659.25, 587.33],
-        chords: [[261.63, 329.63, 392.0], [220.0, 261.63, 329.63], [293.66, 349.23, 440.0], [196.0, 246.94, 293.66]]
-      },
-      summer: {
-        tempo: 400,
-        melody: [659.25, 783.99, 880.0, 783.99, 659.25, 587.33, 523.25, 587.33, 659.25, 783.99, 659.25, 523.25],
-        chords: [[261.63, 329.63, 493.88], [220.0, 261.63, 392.0], [293.66, 349.23, 523.25], [196.0, 246.94, 349.23]]
-      },
-      autumn: {
-        tempo: 480,
-        melody: [440.0, 523.25, 493.88, 440.0, 392.0, 440.0, 349.23, 329.63, 392.0, 440.0, 392.0, 329.63],
-        chords: [[220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [196.0, 246.94, 293.66], [164.81, 196.0, 246.94]]
-      },
-      winter: {
-        tempo: 360,
-        melody: [
-          659.25, 659.25, 659.25, 0,
-          659.25, 659.25, 659.25, 0,
-          659.25, 783.99, 523.25, 587.33, 659.25, 0, 0, 0,
-          698.46, 698.46, 698.46, 698.46,
-          698.46, 659.25, 659.25, 659.25,
-          659.25, 587.33, 587.33, 659.25, 587.33, 0, 783.99, 0
-        ],
-        chords: [[261.63, 329.63, 392.0], [261.63, 329.63, 392.0], [349.23, 440.0, 523.25], [196.0, 293.66, 392.0]]
-      }
-    };
-    let lastBgmTime = 0;
-    setInterval(() => {
-      if (!soundOn || !audioCtx || document.hidden || !el("introModal").classList.contains("hidden")) return;
-      const sc = SEASON_SCORES[selectedSeason.id] || SEASON_SCORES.winter;
-      if (Date.now() - lastBgmTime < sc.tempo) return;
-      lastBgmTime = Date.now();
-      const note = sc.melody[bgmStep % sc.melody.length];
-      const chord = sc.chords[Math.floor(bgmStep / 4) % sc.chords.length];
-      if (bgmStep % 4 === 0) {
-        playOrchestraString(chord[0] * 0.5, 1.35, 0.038, 0);
-        playOrchestraString(chord[1], 1.25, 0.026, 0.02);
-        playOrchestraString(chord[2], 1.25, 0.022, 0.04);
-      }
-      if (note > 0) {
-        if (selectedSeason.id === "winter") {
-          playRealPiano(note, 0.52, 0.068, 0);
-          playRealPiano(note * 2, 0.28, 0.022, 0.01);
-        } else {
-          playRealPiano(note, 0.48, 0.055, 0);
-        }
-      }
-      bgmStep++;
-    }, 90);
 
     setInterval(() => {
       if (!soundOn || !audioCtx || document.hidden) return;
       const c = COURSES[holeIdx];
-      if (Math.random() < 0.45) playAmbientBreezeOrWater(c && c.water.length > 0);
-    }, 4500);
+      if (Math.random() < 0.35) playAmbientBreezeOrWater(c && c.water.length > 0);
+    }, 5500);
 
     function playCrowdBoo() {
       if (!soundOn) return;
@@ -1316,10 +1281,10 @@
 
       if (selectedWeather.id === "windy") {
         const dirs = [
-          { x: 0.032, y: 0, arrow: "→" },
-          { x: -0.032, y: 0, arrow: "←" },
-          { x: 0.024, y: -0.02, arrow: "↗" },
-          { x: -0.024, y: -0.02, arrow: "↖" }
+          { x: 0.0085, y: 0, arrow: "→" },
+          { x: -0.0085, y: 0, arrow: "←" },
+          { x: 0.0065, y: -0.005, arrow: "↗" },
+          { x: -0.0065, y: -0.005, arrow: "↖" }
         ];
         windVec = dirs[idx % dirs.length];
       } else {
@@ -1460,7 +1425,7 @@
 
       const steps = 3;
       for (let s = 0; s < steps; s++) {
-        if (selectedWeather.id === "windy" && isMoving()) {
+        if (selectedWeather.id === "windy" && Math.hypot(ball.vx, ball.vy) > 0.6) {
           ball.vx += windVec.x / steps;
           ball.vy += windVec.y / steps;
         }
@@ -2310,15 +2275,15 @@
       soundOn = !soundOn;
       el("soundBtn").textContent = soundOn ? "🔊" : "🔇";
       el("soundBtn").classList.toggle("sound-off", !soundOn);
+      playSeasonTrack();
       if (soundOn) {
-        ensureAudio();
-        playTone(660, 0.08, "sine", 0.1);
+        unlockAudio();
       }
     });
 
     el("startBtn").addEventListener("click", () => {
       unlockAudio();
-      playTone(587, 0.12, "sine", 0.16, 0);
+      playSeasonTrack();
       el("introModal").classList.add("hidden");
       holeScores = [];
       loadHole(0);
