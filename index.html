@@ -467,8 +467,11 @@
       <div style="text-align:left;font-size:11.5px;font-weight:800;color:var(--gold);">출전 골퍼 선택</div>
       <div class="golfer-grid" id="golferGrid"></div>
 
+      <div style="text-align:left;font-size:11.5px;font-weight:800;color:var(--gold);">계절 테마 선택 (배경 &amp; 오케스트라 음악)</div>
+      <div class="weather-grid" id="seasonGrid" style="grid-template-columns:repeat(4,1fr);"></div>
+
       <div style="text-align:left;font-size:11.5px;font-weight:800;color:var(--gold);">코스 날씨 선택</div>
-      <div class="weather-grid" id="weatherGrid"></div>
+      <div class="weather-grid" id="weatherGrid" style="grid-template-columns:repeat(4,1fr);"></div>
 
       <div class="guide-list">
         <div class="guide-row">
@@ -533,10 +536,19 @@
       { id: "choi", name: "최고수", emoji: "🕶️", trait: "싱글 숏게임 마스터", shirt: "#047857", hat: "#0f172a", club: "#34d399", powerMul: 1.02, control: 1.05 }
     ];
 
+    const SEASONS = [
+      { id: "spring", name: "🌸 봄", sub: "벚꽃 왈츠", rough: "#144528", fair1: "#1f7a48", fair2: "#278e54", particle: "#fbcfe8" },
+      { id: "summer", name: "☀️ 여름", sub: "서머 스트링", rough: "#0b3b1e", fair1: "#166534", fair2: "#1b7a40", particle: null },
+      { id: "autumn", name: "🍂 가을", sub: "단풍 첼로", rough: "#3b2f13", fair1: "#4d5e1f", fair2: "#5e7228", particle: "#f59e0b" },
+      { id: "winter", name: "❄️ 겨울", sub: "캐럴송", rough: "#1e3a5f", fair1: "#2f5d62", fair2: "#3b6e73", particle: "#ffffff" }
+    ];
+    let selectedSeason = SEASONS[3];
+
     const WEATHERS = [
       { id: "sunny", name: "☀️ 맑음", sub: "정규 그린" },
       { id: "windy", name: "💨 강풍", sub: "바람 휘어짐" },
-      { id: "rainy", name: "🌧️ 비", sub: "젖은 그린" }
+      { id: "rainy", name: "🌧️ 비", sub: "젖은 그린" },
+      { id: "snowy", name: "❄️ 눈", sub: "설원 그린" }
     ];
     let selectedWeather = WEATHERS[0];
     let windVec = { x: 0, y: 0, arrow: "" };
@@ -544,6 +556,13 @@
       x: Math.random() * W,
       y: Math.random() * H,
       l: 10 + Math.random() * 10
+    }));
+    let seasonFlakes = Array.from({ length: 34 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: 2 + Math.random() * 3,
+      vx: -0.4 + Math.random() * 0.8,
+      vy: 0.7 + Math.random() * 1.1
     }));
 
     let selectedGolfer = GOLFERS[0];
@@ -677,41 +696,97 @@
       });
     }
 
-    function playAmbientBreezeOrWater(hasWater) {
-      if (!soundOn || !audioCtx) return;
-      playNoise(1.4, hasWater ? 520 : 340, 0.6, hasWater ? 0.035 : 0.022, 0);
+    function playOrchestraString(freq, dur, vol = 0.045, delay = 0) {
+      if (!soundOn) return;
+      const ac = ensureAudio();
+      if (!ac) return;
+      try {
+        const t0 = ac.currentTime + delay;
+        const filter = ac.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(1150, t0);
+
+        const gain = ac.createGain();
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.14, dur * 0.35));
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+
+        [1, 1.003, 0.997].forEach((mult) => {
+          const osc = ac.createOscillator();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(freq * mult, t0);
+          osc.connect(filter);
+          osc.start(t0);
+          osc.stop(t0 + dur + 0.03);
+        });
+        filter.connect(gain);
+        gain.connect(ac._out || ac.destination);
+      } catch (e) {}
     }
 
-    // Upbeat lounge-jazz background music loop
+    function playAmbientBreezeOrWater(hasWater) {
+      if (!soundOn || !audioCtx) return;
+      playNoise(1.4, hasWater ? 520 : 340, 0.6, hasWater ? 0.028 : 0.018, 0);
+    }
+
     let bgmStep = 0;
-    const BGM_CHORDS = [
-      [261.6, 329.6, 392.0, 493.9], // Cmaj7
-      [220.0, 261.6, 329.6, 392.0], // Am7
-      [293.7, 349.2, 440.0, 523.3], // Dm7
-      [196.0, 246.9, 293.7, 349.2]  // G7
-    ];
+    const SEASON_SCORES = {
+      spring: {
+        tempo: 420,
+        melody: [523.25, 659.25, 783.99, 659.25, 587.33, 659.25, 523.25, 440.0, 523.25, 587.33, 659.25, 587.33],
+        chords: [[261.63, 329.63, 392.0], [220.0, 261.63, 329.63], [293.66, 349.23, 440.0], [196.0, 246.94, 293.66]]
+      },
+      summer: {
+        tempo: 400,
+        melody: [659.25, 783.99, 880.0, 783.99, 659.25, 587.33, 523.25, 587.33, 659.25, 783.99, 659.25, 523.25],
+        chords: [[261.63, 329.63, 493.88], [220.0, 261.63, 392.0], [293.66, 349.23, 523.25], [196.0, 246.94, 349.23]]
+      },
+      autumn: {
+        tempo: 480,
+        melody: [440.0, 523.25, 493.88, 440.0, 392.0, 440.0, 349.23, 329.63, 392.0, 440.0, 392.0, 329.63],
+        chords: [[220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [196.0, 246.94, 293.66], [164.81, 196.0, 246.94]]
+      },
+      winter: {
+        tempo: 360,
+        melody: [
+          659.25, 659.25, 659.25, 0,
+          659.25, 659.25, 659.25, 0,
+          659.25, 783.99, 523.25, 587.33, 659.25, 0, 0, 0,
+          698.46, 698.46, 698.46, 698.46,
+          698.46, 659.25, 659.25, 659.25,
+          659.25, 587.33, 587.33, 659.25, 587.33, 0, 783.99, 0
+        ],
+        chords: [[261.63, 329.63, 392.0], [261.63, 329.63, 392.0], [349.23, 440.0, 523.25], [196.0, 293.66, 392.0]]
+      }
+    };
+    let lastBgmTime = 0;
     setInterval(() => {
       if (!soundOn || !audioCtx || document.hidden || !el("introModal").classList.contains("hidden")) return;
-      const chord = BGM_CHORDS[Math.floor(bgmStep / 4) % BGM_CHORDS.length];
-      const beat = bgmStep % 4;
-      if (beat === 0) {
-        playTone(chord[0] * 0.5, 0.42, "triangle", 0.045, 0);
-        playTone(chord[1], 0.25, "sine", 0.025, 0.02);
-        playTone(chord[2], 0.25, "sine", 0.025, 0.02);
-      } else if (beat === 2) {
-        playTone(chord[3], 0.22, "sine", 0.028, 0);
-        playTone(chord[0] * 0.75, 0.2, "triangle", 0.032, 0.04);
-      } else {
-        playTone(chord[beat % chord.length], 0.14, "sine", 0.018, 0);
+      const sc = SEASON_SCORES[selectedSeason.id] || SEASON_SCORES.winter;
+      if (Date.now() - lastBgmTime < sc.tempo) return;
+      lastBgmTime = Date.now();
+      const note = sc.melody[bgmStep % sc.melody.length];
+      const chord = sc.chords[Math.floor(bgmStep / 4) % sc.chords.length];
+      if (bgmStep % 4 === 0) {
+        playOrchestraString(chord[0] * 0.5, 1.35, 0.038, 0);
+        playOrchestraString(chord[1], 1.25, 0.026, 0.02);
+        playOrchestraString(chord[2], 1.25, 0.022, 0.04);
+      }
+      if (note > 0) {
+        if (selectedSeason.id === "winter") {
+          playRealPiano(note, 0.52, 0.068, 0);
+          playRealPiano(note * 2, 0.28, 0.022, 0.01);
+        } else {
+          playRealPiano(note, 0.48, 0.055, 0);
+        }
       }
       bgmStep++;
-    }, 380);
+    }, 90);
 
     setInterval(() => {
       if (!soundOn || !audioCtx || document.hidden) return;
-      if (Math.random() < 0.65) playBirdChirp();
       const c = COURSES[holeIdx];
-      if (Math.random() < 0.55) playAmbientBreezeOrWater(c && c.water.length > 0);
+      if (Math.random() < 0.45) playAmbientBreezeOrWater(c && c.water.length > 0);
     }, 4500);
 
     function playCrowdBoo() {
@@ -961,14 +1036,14 @@
     }
 
     function playBoostSound() {
-      playTone(440, 0.08, "sine", 0.11, 0);
-      playTone(587, 0.08, "sine", 0.11, 0.05);
-      playTone(880, 0.14, "sine", 0.12, 0.1);
+      playRealPiano(523.25, 0.18, 0.10, 0);
+      playRealPiano(783.99, 0.22, 0.11, 0.06);
+      playOrchestraString(1046.5, 0.32, 0.06, 0.10);
     }
 
     function playCupRattle() {
-      playTone(587, 0.06, "triangle", 0.1, 0);
-      playTone(784, 0.07, "triangle", 0.1, 0.05);
+      playRealPiano(783.99, 0.15, 0.11, 0);
+      playRealPiano(1046.5, 0.22, 0.11, 0.06);
     }
 
     function playHoleResultSound(kind, holeNum, strokeCount) {
@@ -989,7 +1064,7 @@
         setTimeout(() => speakEn(prefix + "Nice birdie!", 1.05, 0.95), 320);
       } else if (kind === "par") {
         playCrowdApplause(false);
-        [523.3, 659.3, 784.0, 1046.5].forEach((f, i) => playTone(f, 0.16, "triangle", 0.22, 0.08 + i * 0.07));
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playRealBrass(f, 0.28, 0.10, 0.06 + i * 0.09));
         setTimeout(() => speakEn(prefix + "Nice par!", 1.03, 0.96), 280);
       } else {
         playCrowdBoo();
@@ -1154,6 +1229,22 @@
           renderGolferCards();
         });
         grid.appendChild(card);
+      });
+    }
+
+    function renderSeasonCards() {
+      const grid = el("seasonGrid");
+      grid.innerHTML = "";
+      SEASONS.forEach((s) => {
+        const b = document.createElement("button");
+        b.className = "weather-btn" + (selectedSeason.id === s.id ? " active" : "");
+        b.innerHTML = `<span>${s.name}</span><span class="weather-sub">${s.sub}</span>`;
+        b.addEventListener("click", () => {
+          selectedSeason = s;
+          bgmStep = 0;
+          renderSeasonCards();
+        });
+        grid.appendChild(b);
       });
     }
 
@@ -1483,7 +1574,7 @@
         }
       }
 
-      let friction = selectedWeather.id === "rainy" ? 0.974 : 0.985;
+      let friction = selectedWeather.id === "rainy" ? 0.974 : selectedWeather.id === "snowy" ? 0.968 : 0.985;
       // Deep Rough outside fairway slows ball down naturally like real golf
       if (ball.x < 68 || ball.x > 312 || ball.y < 50 || ball.y > 490) {
         friction = 0.875;
@@ -1873,8 +1964,7 @@
     ];
 
     function drawScenery() {
-      // Deep rough border around course
-      ctx.fillStyle = "#0b3b1e";
+      ctx.fillStyle = selectedSeason.rough;
       ctx.fillRect(0, 0, W, 42);
       ctx.fillRect(0, 498, W, H - 498);
       ctx.fillRect(0, 0, 42, H);
@@ -1928,10 +2018,10 @@
 
     function draw() {
       const c = COURSES[holeIdx];
-      // Mowed stripes background
-      ctx.fillStyle = "#166534";
+      // Mowed stripes background matching season
+      ctx.fillStyle = selectedSeason.fair1;
       ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = "#15803d";
+      ctx.fillStyle = selectedSeason.fair2;
       for (let y = 0; y < H; y += 36) {
         ctx.fillRect(0, y, W, 18);
       }
@@ -2114,7 +2204,7 @@
         ctx.fill();
       }
 
-      // Rainy overlay effect
+      // Rainy / Snowy weather & seasonal petals/leaves/snowflakes
       if (selectedWeather.id === "rainy") {
         ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
         ctx.fillRect(0, 0, W, H);
@@ -2130,6 +2220,22 @@
           ctx.lineTo(r.x - 2, r.y + r.l);
           ctx.stroke();
         });
+      }
+      if (selectedWeather.id === "snowy" || selectedSeason.particle) {
+        const pColor = selectedWeather.id === "snowy" ? "#ffffff" : selectedSeason.particle;
+        ctx.fillStyle = pColor;
+        seasonFlakes.forEach((f) => {
+          f.y += f.vy + (selectedWeather.id === "snowy" ? 0.5 : 0);
+          f.x += f.vx + Math.sin(animTick * 0.4 + f.y * 0.03) * 0.35;
+          if (f.y > H) { f.y = -8; f.x = Math.random() * W; }
+          if (f.x < 0) f.x = W;
+          if (f.x > W) f.x = 0;
+          ctx.globalAlpha = selectedWeather.id === "snowy" ? 0.85 : 0.65;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
       }
 
       // Particles
@@ -2258,6 +2364,7 @@
     });
 
     renderGolferCards();
+    renderSeasonCards();
     renderWeatherCards();
     loadHole(0);
     loop();
