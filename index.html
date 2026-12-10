@@ -491,10 +491,46 @@
 
     function playCrowdApplause() {
       if (!soundOn) return;
-      for (let i = 0; i < 6; i++) {
-        playNoise(0.22, 1100 + Math.random() * 900, 0.9, 0.12, i * 0.07);
+      for (let i = 0; i < 10; i++) {
+        playNoise(0.28, 950 + Math.random() * 1100, 0.8, 0.14, i * 0.065);
       }
+      playTone(523, 0.2, "sine", 0.06, 0.08);
+      playTone(659, 0.25, "sine", 0.06, 0.16);
     }
+
+    function playBirdChirp() {
+      if (!soundOn || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const notes = [2400, 2950, 2650, 3200];
+      notes.forEach((f, idx) => {
+        try {
+          const t0 = now + idx * 0.085;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(f, t0);
+          osc.frequency.exponentialRampToValueAtTime(f * 1.18, t0 + 0.06);
+          gain.gain.setValueAtTime(0.025, t0);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.075);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.08);
+        } catch (e) {}
+      });
+    }
+
+    function playAmbientBreezeOrWater(hasWater) {
+      if (!soundOn || !audioCtx) return;
+      playNoise(1.4, hasWater ? 520 : 340, 0.6, hasWater ? 0.035 : 0.022, 0);
+    }
+
+    setInterval(() => {
+      if (!soundOn || !audioCtx || document.hidden) return;
+      if (Math.random() < 0.65) playBirdChirp();
+      const c = COURSES[holeIdx];
+      if (Math.random() < 0.55) playAmbientBreezeOrWater(c && c.water.length > 0);
+    }, 4500);
 
     function playCrowdBoo() {
       if (!soundOn) return;
@@ -1030,59 +1066,97 @@
       const ang = aimAngle !== null ? aimAngle : -Math.PI / 2;
       const perp = ang + Math.PI / 2;
 
-      // Golfer standing beside the ball
-      const gx = ball.x + Math.cos(perp) * 26 - Math.cos(ang) * 4;
-      const gy = ball.y + Math.sin(perp) * 26 - Math.sin(ang) * 4;
+      const gx = ball.x + Math.cos(perp) * 28 - Math.cos(ang) * 4;
+      const gy = ball.y + Math.sin(perp) * 28 - Math.sin(ang) * 4;
 
       // Golfer shadow
-      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.fillStyle = "rgba(0,0,0,0.38)";
       ctx.beginPath();
-      ctx.ellipse(gx + 2, gy + 4, 11, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(gx + 3, gy + 4, 12, 8.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Golfer shoulders/shirt (top-down)
+      // Golfer shoulders/shirt
       ctx.fillStyle = selectedGolfer.shirt;
       ctx.beginPath();
-      ctx.ellipse(gx, gy, 12, 8, ang, 0, Math.PI * 2);
+      ctx.ellipse(gx, gy, 13, 8.5, ang, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.4)";
+      ctx.strokeStyle = "rgba(255,255,255,0.45)";
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // Golfer cap + visor pointing toward ball
+      // Golfer cap + visor
       ctx.fillStyle = selectedGolfer.hat;
       ctx.beginPath();
-      ctx.arc(gx, gy, 6.2, 0, Math.PI * 2);
+      ctx.arc(gx, gy, 6.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Golf club (backswing when dragging, follow-through when swinging)
-      let clubOffset = 10;
+      // Realistic golf club (grip + steel shaft + hosel + 3D clubhead)
+      let clubOffset = 11;
       if (swingAnim.active) {
-        clubOffset = -18 * Math.sin(swingAnim.t * Math.PI);
+        clubOffset = -20 * Math.sin(swingAnim.t * Math.PI);
       } else if (pullDist > 0) {
-        clubOffset = 10 + (pullDist / 130) * 28;
+        clubOffset = 11 + (pullDist / 130) * 32;
       }
       const headX = ball.x - Math.cos(ang) * clubOffset;
       const headY = ball.y - Math.sin(ang) * clubOffset;
+      const gripX = gx - Math.cos(perp) * 7;
+      const gripY = gy - Math.sin(perp) * 7;
 
-      // Shaft from golfer's hands to club head
-      ctx.strokeStyle = selectedGolfer.club;
-      ctx.lineWidth = 2.6;
+      // Club shadow on turf
+      ctx.strokeStyle = "rgba(0,0,0,0.28)";
+      ctx.lineWidth = 3.2;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(gx - Math.cos(perp) * 6, gy - Math.sin(perp) * 6);
+      ctx.moveTo(gripX + 2, gripY + 3);
+      ctx.lineTo(headX + 2, headY + 3);
+      ctx.stroke();
+
+      // Chrome steel shaft
+      ctx.strokeStyle = selectedGolfer.club;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(gripX, gripY);
       ctx.lineTo(headX, headY);
       ctx.stroke();
 
-      // Metallic club head
+      // Black rubber grip at hands
+      const gx2 = gripX + (headX - gripX) * 0.24;
+      const gy2 = gripY + (headY - gripY) * 0.24;
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(gripX, gripY);
+      ctx.lineTo(gx2, gy2);
+      ctx.stroke();
+
+      // Detailed 3D metallic clubhead
       ctx.save();
       ctx.translate(headX, headY);
       ctx.rotate(ang);
-      ctx.fillStyle = "#e2e8f0";
-      ctx.fillRect(-3, -6, 6, 12);
-      ctx.strokeStyle = "#334155";
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.roundRect(-3, -6.5, 9, 15, 2.5);
+      ctx.fill();
+
+      const headGrad = ctx.createLinearGradient(-4, -8, 5, 8);
+      headGrad.addColorStop(0, "#f8fafc");
+      headGrad.addColorStop(0.5, "#94a3b8");
+      headGrad.addColorStop(1, "#334155");
+      ctx.fillStyle = headGrad;
+      ctx.beginPath();
+      ctx.roundRect(-4.5, -8, 9, 16, 3);
+      ctx.fill();
+      ctx.strokeStyle = "#1e293b";
       ctx.lineWidth = 1;
-      ctx.strokeRect(-3, -6, 6, 12);
+      ctx.stroke();
+
+      // White sweet-spot alignment line
+      ctx.strokeStyle = "#f5c451";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-3.5, 0);
+      ctx.lineTo(3.5, 0);
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -1142,6 +1216,73 @@
       ctx.restore();
     }
 
+    const SCENERY = [
+      { type: "tree", x: 22, y: 85, r: 19 },
+      { type: "tree", x: 356, y: 120, r: 21 },
+      { type: "rock", x: 24, y: 210, r: 11 },
+      { type: "tree", x: 20, y: 340, r: 18 },
+      { type: "rock", x: 355, y: 270, r: 13 },
+      { type: "tree", x: 358, y: 410, r: 20 },
+      { type: "tree", x: 24, y: 465, r: 16 },
+      { type: "flower", x: 345, y: 68 },
+      { type: "flower", x: 30, y: 155 },
+      { type: "flower", x: 348, y: 345 }
+    ];
+
+    function drawScenery() {
+      // Deep rough border around course
+      ctx.fillStyle = "#0b3b1e";
+      ctx.fillRect(0, 0, W, 42);
+      ctx.fillRect(0, 498, W, H - 498);
+      ctx.fillRect(0, 0, 42, H);
+      ctx.fillRect(W - 42, 0, 42, H);
+
+      SCENERY.forEach((sc, idx) => {
+        if (sc.type === "tree") {
+          const sway = Math.sin(animTick * 0.7 + idx) * 1.4;
+          ctx.fillStyle = "rgba(0,0,0,0.35)";
+          ctx.beginPath();
+          ctx.arc(sc.x + 4, sc.y + 5, sc.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#14532d";
+          ctx.beginPath();
+          ctx.arc(sc.x + sway, sc.y, sc.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#166534";
+          ctx.beginPath();
+          ctx.arc(sc.x - 3 + sway, sc.y - 3, sc.r * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#22c55e";
+          ctx.beginPath();
+          ctx.arc(sc.x - 5 + sway, sc.y - 5, sc.r * 0.36, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (sc.type === "rock") {
+          ctx.fillStyle = "rgba(0,0,0,0.3)";
+          ctx.beginPath();
+          ctx.ellipse(sc.x + 2, sc.y + 3, sc.r, sc.r * 0.75, 0.3, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#64748b";
+          ctx.beginPath();
+          ctx.ellipse(sc.x, sc.y, sc.r, sc.r * 0.75, 0.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#94a3b8";
+          ctx.beginPath();
+          ctx.ellipse(sc.x - 2, sc.y - 2, sc.r * 0.5, sc.r * 0.35, 0.3, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (sc.type === "flower") {
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath();
+          ctx.arc(sc.x, sc.y, 3, 0, Math.PI * 2);
+          ctx.arc(sc.x + 7, sc.y + 4, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    }
+
     function draw() {
       const c = COURSES[holeIdx];
       // Mowed stripes background
@@ -1151,6 +1292,8 @@
       for (let y = 0; y < H; y += 36) {
         ctx.fillRect(0, y, W, 18);
       }
+
+      drawScenery();
 
       // Sand bunkers with symbol & label
       c.sand.forEach((s) => {
@@ -1226,14 +1369,20 @@
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Walls & movers
+      // Walls & movers (rich timber & gold-bumper look)
       [...c.walls, ...movers].forEach((w, idx) => {
-        ctx.fillStyle = idx >= c.walls.length ? "#f59e0b" : "#334155";
+        const isMover = idx >= c.walls.length;
+        ctx.fillStyle = "rgba(0,0,0,0.32)";
+        ctx.beginPath();
+        ctx.roundRect(w.x + 2, w.y + 3, w.w, w.h, 5);
+        ctx.fill();
+
+        ctx.fillStyle = isMover ? "#f59e0b" : "#5c4033";
         ctx.beginPath();
         ctx.roundRect(w.x, w.y, w.w, w.h, 5);
         ctx.fill();
-        ctx.strokeStyle = "rgba(255,255,255,0.25)";
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = isMover ? "#fde68a" : "#8d6e63";
+        ctx.lineWidth = 1.6;
         ctx.stroke();
       });
 
