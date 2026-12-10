@@ -1415,12 +1415,12 @@
     }
 
     function drawGolferAndClub(aimAngle, pullDist) {
-      if (isMoving() || holeDone) return;
+      if ((isMoving() && !swingAnim.active) || holeDone) return;
       const ang = aimAngle !== null ? aimAngle : -Math.PI / 2;
       const perp = ang + Math.PI / 2;
 
-      const gx = ball.x + Math.cos(perp) * 28 - Math.cos(ang) * 4;
-      const gy = ball.y + Math.sin(perp) * 28 - Math.sin(ang) * 4;
+      const gx = ball.x + Math.cos(perp) * 31 - Math.cos(ang) * 4;
+      const gy = ball.y + Math.sin(perp) * 31 - Math.sin(ang) * 4;
 
       // Golfer shadow
       ctx.fillStyle = "rgba(0,0,0,0.38)";
@@ -1437,79 +1437,107 @@
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // Golfer cap + visor
+      // Golfer cap + visor pointing toward ball
       ctx.fillStyle = selectedGolfer.hat;
       ctx.beginPath();
       ctx.arc(gx, gy, 6.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.beginPath();
+      ctx.arc(gx - Math.cos(perp) * 5.2, gy - Math.sin(perp) * 5.2, 3.2, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Realistic golf club (grip + steel shaft + hosel + 3D clubhead)
-      let clubOffset = 11;
+      // Precision-aligned golf club (100% square to aimAngle)
+      let clubOffset = 12;
       if (swingAnim.active) {
-        clubOffset = -20 * Math.sin(swingAnim.t * Math.PI);
+        clubOffset = 12 - 34 * Math.sin(swingAnim.t * Math.PI);
       } else if (pullDist > 0) {
-        clubOffset = 11 + (pullDist / 130) * 32;
+        clubOffset = 12 + (pullDist / 130) * 36;
       }
       const headX = ball.x - Math.cos(ang) * clubOffset;
       const headY = ball.y - Math.sin(ang) * clubOffset;
-      const gripX = gx - Math.cos(perp) * 7;
-      const gripY = gy - Math.sin(perp) * 7;
+      const hoselX = headX + Math.cos(perp) * 9.5;
+      const hoselY = headY + Math.sin(perp) * 9.5;
+      const gripX = gx - Math.cos(perp) * 7.5;
+      const gripY = gy - Math.sin(perp) * 7.5;
 
       // Club shadow on turf
       ctx.strokeStyle = "rgba(0,0,0,0.28)";
       ctx.lineWidth = 3.2;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(gripX + 2, gripY + 3);
-      ctx.lineTo(headX + 2, headY + 3);
+      ctx.moveTo(gripX + 2.5, gripY + 3.5);
+      ctx.lineTo(hoselX + 2.5, hoselY + 3.5);
       ctx.stroke();
 
-      // Chrome steel shaft
-      ctx.strokeStyle = selectedGolfer.club;
+      // Chrome steel shaft connected directly to hosel
+      const shaftGrad = ctx.createLinearGradient(gripX, gripY, hoselX, hoselY);
+      shaftGrad.addColorStop(0, "#e2e8f0");
+      shaftGrad.addColorStop(0.5, selectedGolfer.club);
+      shaftGrad.addColorStop(1, "#f8fafc");
+      ctx.strokeStyle = shaftGrad;
       ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.moveTo(gripX, gripY);
-      ctx.lineTo(headX, headY);
+      ctx.lineTo(hoselX, hoselY);
       ctx.stroke();
 
-      // Black rubber grip at hands
-      const gx2 = gripX + (headX - gripX) * 0.24;
-      const gy2 = gripY + (headY - gripY) * 0.24;
+      // Black ferrule collar at hosel
+      const fx = hoselX + (gripX - hoselX) * 0.14;
+      const fy = hoselY + (gripY - hoselY) * 0.14;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.moveTo(hoselX, hoselY);
+      ctx.lineTo(fx, fy);
+      ctx.stroke();
+
+      // Textured tour rubber grip at hands
+      const gx2 = gripX + (hoselX - gripX) * 0.26;
+      const gy2 = gripY + (hoselY - gripY) * 0.26;
       ctx.strokeStyle = "#1e293b";
-      ctx.lineWidth = 4.2;
+      ctx.lineWidth = 4.6;
       ctx.beginPath();
       ctx.moveTo(gripX, gripY);
       ctx.lineTo(gx2, gy2);
       ctx.stroke();
 
-      // Detailed 3D metallic clubhead
+      // Sculpted 3D metallic clubhead (face 100% perpendicular to aimAngle)
       ctx.save();
       ctx.translate(headX, headY);
       ctx.rotate(ang);
-      ctx.fillStyle = "rgba(0,0,0,0.35)";
+
+      // Clubhead shadow
+      ctx.fillStyle = "rgba(0,0,0,0.36)";
       ctx.beginPath();
-      ctx.roundRect(-3, -6.5, 9, 15, 2.5);
+      ctx.roundRect(-6.5, -9, 11, 21, 3.5);
       ctx.fill();
 
-      const headGrad = ctx.createLinearGradient(-4, -8, 5, 8);
-      headGrad.addColorStop(0, "#f8fafc");
-      headGrad.addColorStop(0.5, "#94a3b8");
+      // Main forged steel body + heel hosel socket
+      const headGrad = ctx.createLinearGradient(-7, -10, 4, 11);
+      headGrad.addColorStop(0, "#ffffff");
+      headGrad.addColorStop(0.45, "#cbd5e1");
       headGrad.addColorStop(1, "#334155");
       ctx.fillStyle = headGrad;
       ctx.beginPath();
-      ctx.roundRect(-4.5, -8, 9, 16, 3);
+      ctx.roundRect(-7.5, -10, 11, 21, 3.5);
       ctx.fill();
-      ctx.strokeStyle = "#1e293b";
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.1;
       ctx.stroke();
 
-      // White sweet-spot alignment line
-      ctx.strokeStyle = "#f5c451";
-      ctx.lineWidth = 1.4;
+      // Milled clubface insert (exact front edge facing ball)
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(1.5, -8.5, 2.2, 18);
+
+      // Precision alignment sightline pointing straight along aimAngle
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(-3.5, 0);
-      ctx.lineTo(3.5, 0);
+      ctx.moveTo(-6.5, 0);
+      ctx.lineTo(2, 0);
       ctx.stroke();
+
       ctx.restore();
     }
 
