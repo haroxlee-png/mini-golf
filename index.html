@@ -54,7 +54,14 @@
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 10px 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hud-row {
+      width: 100%;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -64,9 +71,23 @@
     .hud-left {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       min-width: 0;
+      flex-wrap: nowrap;
     }
+
+    .btn-exit {
+      width: 100%;
+      border: 1px solid rgba(248, 113, 113, 0.42);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #fecaca;
+      background: rgba(248, 113, 113, 0.14);
+      cursor: pointer;
+    }
+    .btn-exit:active { transform: scale(0.98); }
 
     .hole-tag {
       font-family: "JetBrains Mono", ui-monospace, monospace;
@@ -393,24 +414,32 @@
 <body>
   <div class="wrap">
     <div class="hud">
-      <div class="hud-left">
-        <span class="hole-tag" id="holeTag">HOLE 1/6</span>
-        <span class="par-tag" id="parTag">PAR 2</span>
-        <span class="golfer-badge" id="golferBadge">🏌️‍♂️ 박프로</span>
-        <span class="golfer-badge" id="weatherBadge">☀️ 맑음</span>
+      <div class="hud-row">
+        <div class="hud-left">
+          <span class="hole-tag" id="holeTag">HOLE 1/6</span>
+          <span class="par-tag" id="parTag">PAR 2</span>
+        </div>
+        <div class="hud-right">
+          <div class="stat-box" style="display:flex;align-items:baseline;gap:4px;">
+            <span class="stat-label">타수</span>
+            <strong class="stat-val" id="strokesVal" style="margin:0;">0</strong>
+          </div>
+          <div class="stat-box" style="display:flex;align-items:baseline;gap:4px;">
+            <span class="stat-label">합계</span>
+            <strong class="stat-val" id="totalVal" style="margin:0;">E</strong>
+          </div>
+        </div>
       </div>
-      <div class="hud-right">
-        <div class="stat-box">
-          <div class="stat-label">타수</div>
-          <div class="stat-val" id="strokesVal">0</div>
+      <div class="hud-row">
+        <div class="hud-left">
+          <span class="golfer-badge" id="golferBadge">🏌️‍♂️ 박프로</span>
+          <span class="golfer-badge" id="weatherBadge">☀️ 맑음</span>
         </div>
-        <div class="stat-box">
-          <div class="stat-label">합계</div>
-          <div class="stat-val" id="totalVal">E</div>
+        <div class="hud-right" style="gap:6px;">
+          <button class="btn-mini" id="soundBtn">🔊</button>
+          <button class="btn-mini" id="resetHoleBtn">재시도</button>
+          <button class="btn-mini" id="endRoundBtn" style="border-color:rgba(248,113,113,0.45);color:#fca5a5;">종료</button>
         </div>
-        <button class="btn-mini" id="soundBtn">🔊</button>
-        <button class="btn-mini" id="resetHoleBtn">재시도</button>
-        <button class="btn-mini" id="endRoundBtn" style="border-color:rgba(248,113,113,0.45);color:#fca5a5;">종료</button>
       </div>
     </div>
 
@@ -467,6 +496,7 @@
         </div>
       </div>
       <button class="btn-primary" id="startBtn">🏌️‍♂️ 선택한 골퍼로 티오프!</button>
+      <button class="btn-exit" id="introExitBtn">🚪 나가기 (완전 종료)</button>
       <div class="creator-mark">CREATOR · 바다정원 &amp; 태류</div>
     </div>
   </div>
@@ -491,7 +521,7 @@
       <div class="score-grid" id="finalGrid"></div>
       <button class="btn-share" id="shareResultBtn">📤 내 타수 자랑 &amp; 친구에게 공유하기</button>
       <button class="btn-primary" id="playAgainBtn">✨ 골퍼 다시 고르기</button>
-      <button class="btn-secondary" id="fullExitBtn" style="margin-top:4px;">🚪 완전 종료 (나가기)</button>
+      <button class="btn-exit" id="fullExitBtn">🚪 완전 종료 (나가기)</button>
       <div class="toast" id="shareToast"></div>
       <div class="creator-mark">CREATOR · 바다정원 &amp; 태류</div>
     </div>
@@ -2006,17 +2036,21 @@
       el("introModal").classList.remove("hidden");
     });
 
-    el("fullExitBtn").addEventListener("click", () => {
+    function performFullExit() {
       stopBGM();
       try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
       holeScores = [];
       holeIdx = 0;
       strokes = 0;
+      el("introModal").classList.add("hidden");
       el("finalModal").classList.add("hidden");
       el("holeModal").classList.add("hidden");
       el("exitModal").classList.remove("hidden");
       try { window.close(); } catch (e) {}
-    });
+    }
+
+    el("fullExitBtn").addEventListener("click", performFullExit);
+    el("introExitBtn").addEventListener("click", performFullExit);
 
     el("reopenBtn").addEventListener("click", () => {
       el("exitModal").classList.add("hidden");
