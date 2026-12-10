@@ -794,14 +794,28 @@
     }
 
     function playShotSound(pct = 50) {
-      playTone(110, 0.11, "triangle", 0.34, 0);
-      playTone(340 + pct * 2.4, 0.09, "sine", 0.24, 0.015);
-      playNoise(0.11, 1400, 0.9, 0.28, 0.005);
-      playNoise(0.16, 2200, 1.5, 0.14, 0.06);
+      const ac = ensureAudio();
+      if (ac && soundOn) {
+        try {
+          const t0 = ac.currentTime;
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(165 + pct * 0.8, t0);
+          osc.frequency.exponentialRampToValueAtTime(52, t0 + 0.075);
+          g.gain.setValueAtTime(0.32, t0);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.085);
+          osc.connect(g);
+          g.connect(ac._out || ac.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.09);
+        } catch (e) {}
+      }
+      playNoise(0.08, 1600, 1.1, 0.26, 0.004);
+      playNoise(0.14, 2400, 1.6, 0.12, 0.05);
       if (pct >= 68) {
         setTimeout(() => {
           playNoise(0.32, 1050, 0.8, 0.2, 0);
-          playTone(587, 0.14, "sine", 0.1, 0.04);
         }, 120);
       }
       const cheers = [
@@ -822,15 +836,90 @@
       setTimeout(() => speakEn("Watch out! Wildlife on the course!", 1.05, 0.98), 160);
     }
 
+    function playRealBrass(freq, dur, vol = 0.14, delay = 0) {
+      if (!soundOn) return;
+      const ac = ensureAudio();
+      if (!ac) return;
+      try {
+        const t0 = ac.currentTime + delay;
+        const filter = ac.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(380, t0);
+        filter.frequency.exponentialRampToValueAtTime(2400, t0 + 0.06);
+        filter.frequency.exponentialRampToValueAtTime(1100, t0 + dur);
+        filter.Q.value = 1.8;
+
+        const gain = ac.createGain();
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(vol, t0 + 0.035);
+        gain.gain.setValueAtTime(vol * 0.85, t0 + dur * 0.72);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+
+        [1, 1.004, 0.5].forEach((mult, idx) => {
+          const osc = ac.createOscillator();
+          osc.type = idx === 2 ? "triangle" : "sawtooth";
+          osc.frequency.setValueAtTime(freq * mult, t0);
+          osc.connect(filter);
+          osc.start(t0);
+          osc.stop(t0 + dur + 0.03);
+        });
+        filter.connect(gain);
+        gain.connect(ac._out || ac.destination);
+      } catch (e) {}
+    }
+
+    function playRealPiano(freq, dur, vol = 0.14, delay = 0) {
+      if (!soundOn) return;
+      const ac = ensureAudio();
+      if (!ac) return;
+      try {
+        const t0 = ac.currentTime + delay;
+        const filter = ac.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(3600, t0);
+        filter.frequency.exponentialRampToValueAtTime(650, t0 + dur);
+
+        const gain = ac.createGain();
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(vol, t0 + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+
+        [1, 2, 3].forEach((h, idx) => {
+          const osc = ac.createOscillator();
+          const hGain = ac.createGain();
+          osc.type = idx === 0 ? "triangle" : "sine";
+          osc.frequency.setValueAtTime(freq * h, t0);
+          hGain.gain.value = idx === 0 ? 0.7 : idx === 1 ? 0.22 : 0.08;
+          osc.connect(hGain);
+          hGain.connect(filter);
+          osc.start(t0);
+          osc.stop(t0 + dur + 0.03);
+        });
+        filter.connect(gain);
+        gain.connect(ac._out || ac.destination);
+      } catch (e) {}
+    }
+
+    function playCymbalCrash(dur = 0.85, vol = 0.14, delay = 0) {
+      playNoise(dur, 4800, 0.6, vol, delay);
+      playNoise(dur * 0.7, 7200, 0.8, vol * 0.65, delay);
+    }
+
     function playFanfare(big = false) {
       if (!soundOn) return;
       const notes = big
-        ? [523.3, 523.3, 523.3, 659.3, 587.3, 659.3, 784.0, 1046.5]
-        : [523.3, 659.3, 784.0, 1046.5];
-      const times = big ? [0, 0.12, 0.24, 0.38, 0.56, 0.68, 0.82, 1.02] : [0, 0.11, 0.22, 0.36];
+        ? [523.25, 523.25, 523.25, 659.25, 587.33, 659.25, 783.99, 1046.5]
+        : [523.25, 659.25, 783.99, 1046.5];
+      const times = big ? [0, 0.13, 0.26, 0.41, 0.60, 0.73, 0.88, 1.08] : [0, 0.12, 0.24, 0.38];
       notes.forEach((f, i) => {
-        playTone(f, i === notes.length - 1 ? 0.5 : 0.16, "sawtooth", 0.065, times[i]);
-        playTone(f, i === notes.length - 1 ? 0.5 : 0.16, "triangle", 0.11, times[i]);
+        const isLast = i === notes.length - 1;
+        const d = isLast ? 0.85 : 0.20;
+        playRealBrass(f, d, isLast ? 0.16 : 0.12, times[i]);
+        playRealBrass(f * 0.5, d, isLast ? 0.10 : 0.07, times[i]);
+        if (isLast) {
+          playRealBrass(f * 0.75, d, 0.09, times[i]);
+          playCymbalCrash(1.0, 0.13, times[i]);
+        }
       });
     }
 
@@ -1086,12 +1175,12 @@
     let animal = null;
     let greenSlope = { x: 0, y: 0 };
     let lastAnimalHit = 0;
-    let caddieWalk = { active: false, t: 0, targetX: 0, targetY: 0, placedSound: false };
+    let caddieWalk = { active: false, t: 0, targetX: 0, targetY: 0, placedSound: false, isTee: true };
     const caddieImg = new Image();
     caddieImg.src = "caddie-minji.png";
 
-    function startCaddiePlace(tx, ty) {
-      caddieWalk = { active: true, t: 0, targetX: tx, targetY: ty, placedSound: false };
+    function startCaddiePlace(tx, ty, isTee = false) {
+      caddieWalk = { active: true, t: 0, targetX: tx, targetY: ty, placedSound: false, isTee };
     }
 
     function loadHole(idx) {
@@ -1099,7 +1188,7 @@
       const c = COURSES[idx];
       ball = { x: c.ball.x, y: c.ball.y, vx: 0, vy: 0, spin: 0 };
       safePos = { x: c.ball.x, y: c.ball.y };
-      startCaddiePlace(c.ball.x, c.ball.y);
+      startCaddiePlace(c.ball.x, c.ball.y, true);
       trail = [];
       movers = c.movers.map((m) => ({ ...m }));
       strokes = 0;
@@ -1238,10 +1327,12 @@
       }
 
       if (caddieWalk.active) {
-        caddieWalk.t += 0.022;
-        if (caddieWalk.t >= 0.48 && !caddieWalk.placedSound) {
+        caddieWalk.t += caddieWalk.isTee ? 0.0085 : 0.022;
+        const placeT = caddieWalk.isTee ? 0.72 : 0.48;
+        if (caddieWalk.t >= placeT && !caddieWalk.placedSound) {
           caddieWalk.placedSound = true;
-          playTone(420, 0.05, "sine", 0.08);
+          playRealPiano(659.25, 0.25, 0.12, 0);
+          playRealPiano(987.77, 0.30, 0.10, 0.07);
         }
         if (caddieWalk.t >= 1) caddieWalk.active = false;
       }
@@ -1607,26 +1698,54 @@
       if (!caddieWalk.active) return;
       const t = caddieWalk.t;
       const startX = 28;
-      const standX = caddieWalk.targetX - 20;
+      const standX = caddieWalk.targetX - 22;
       const standY = caddieWalk.targetY + 4;
-      let cx, cy, alpha = 1, stride = 0;
+      let cx, cy, alpha = 1, stride = 0, danceRot = 0, danceScale = 1;
+      const isTee = caddieWalk.isTee;
+      const placeT = isTee ? 0.72 : 0.48;
 
-      if (t < 0.45) {
-        const p = t / 0.45;
-        const ease = 1 - Math.pow(1 - p, 2);
-        cx = startX + (standX - startX) * ease;
-        cy = standY + Math.sin(p * Math.PI * 5) * 1.6;
-        stride = Math.sin(p * Math.PI * 6) * 3.5;
-      } else if (t < 0.62) {
-        cx = standX;
-        cy = standY;
+      if (isTee) {
+        if (t < 0.34) {
+          const p = t / 0.34;
+          const ease = 1 - Math.pow(1 - p, 2);
+          cx = startX + (standX - startX) * ease;
+          cy = standY + Math.sin(p * Math.PI * 5) * 2.2;
+          stride = Math.sin(p * Math.PI * 6) * 3.5;
+        } else if (t < 0.68) {
+          const dp = (t - 0.34) / 0.34;
+          cx = standX + Math.sin(dp * Math.PI * 4) * 6;
+          cy = standY - Math.abs(Math.sin(dp * Math.PI * 4)) * 5;
+          danceRot = Math.sin(dp * Math.PI * 4) * 0.22;
+          danceScale = 1 + Math.sin(dp * Math.PI * 2) * 0.12;
+        } else if (t < 0.78) {
+          cx = standX;
+          cy = standY;
+        } else {
+          const p = (t - 0.78) / 0.22;
+          const ease = p * p;
+          cx = standX + (startX - standX) * ease;
+          cy = standY + Math.sin(p * Math.PI * 4) * 1.4;
+          stride = Math.sin(p * Math.PI * 5) * 3.5;
+          alpha = Math.max(0, 1 - p * 1.15);
+        }
       } else {
-        const p = (t - 0.62) / 0.38;
-        const ease = p * p;
-        cx = standX + (startX - standX) * ease;
-        cy = standY + Math.sin(p * Math.PI * 4) * 1.4;
-        stride = Math.sin(p * Math.PI * 5) * 3.5;
-        alpha = Math.max(0, 1 - p * 1.15);
+        if (t < 0.45) {
+          const p = t / 0.45;
+          const ease = 1 - Math.pow(1 - p, 2);
+          cx = startX + (standX - startX) * ease;
+          cy = standY + Math.sin(p * Math.PI * 5) * 1.6;
+          stride = Math.sin(p * Math.PI * 6) * 3.5;
+        } else if (t < 0.62) {
+          cx = standX;
+          cy = standY;
+        } else {
+          const p = (t - 0.62) / 0.38;
+          const ease = p * p;
+          cx = standX + (startX - standX) * ease;
+          cy = standY + Math.sin(p * Math.PI * 4) * 1.4;
+          stride = Math.sin(p * Math.PI * 5) * 3.5;
+          alpha = Math.max(0, 1 - p * 1.15);
+        }
       }
 
       ctx.save();
@@ -1634,34 +1753,45 @@
 
       ctx.fillStyle = "rgba(0,0,0,0.42)";
       ctx.beginPath();
-      ctx.ellipse(cx + 2, cy + 16, 15, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 2, cy + 16, 15 * danceScale, 6, 0, 0, Math.PI * 2);
       ctx.fill();
 
       const bob = Math.abs(stride) * 0.45;
-      const r = 17;
+      const r = 18 * danceScale;
+      ctx.save();
+      ctx.translate(cx, cy - bob);
+      ctx.rotate(danceRot);
       if (caddieImg.complete && caddieImg.naturalWidth > 0) {
         ctx.save();
         ctx.beginPath();
-        ctx.arc(cx, cy - bob, r, 0, Math.PI * 2);
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
         ctx.clip();
-        ctx.drawImage(caddieImg, cx - r, cy - bob - r - 2, r * 2, r * 2.5);
+        ctx.drawImage(caddieImg, -r, -r - 2, r * 2, r * 2.5);
         ctx.restore();
       } else {
         ctx.fillStyle = "#facc15";
         ctx.beginPath();
-        ctx.arc(cx, cy - bob, r, 0, Math.PI * 2);
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.strokeStyle = "#f5c451";
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(cx, cy - bob, r, 0, Math.PI * 2);
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.stroke();
 
-      if (t < 0.48) {
+      if (isTee && t >= 0.34 && t < 0.68) {
+        ctx.fillStyle = "#fde047";
+        ctx.font = "bold 12px sans-serif";
+        ctx.fillText("♪", -r - 10, -r + 4);
+        ctx.fillText("♫", r + 4, -r + 2);
+      }
+      ctx.restore();
+
+      if (t < placeT) {
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.arc(cx + 15, cy + 4 - bob, 4.4, 0, Math.PI * 2);
+        ctx.arc(cx + 16, cy + 4 - bob, 4.4, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = "rgba(0,0,0,0.3)";
         ctx.lineWidth = 0.8;
@@ -1673,7 +1803,8 @@
 
     function drawRealisticBall() {
       if (holeDone) return;
-      if (caddieWalk.active && caddieWalk.t < 0.48) return;
+      const placeT = caddieWalk.isTee ? 0.72 : 0.48;
+      if (caddieWalk.active && caddieWalk.t < placeT) return;
 
       // Motion trail
       trail.forEach((t, idx) => {
