@@ -284,6 +284,34 @@
       font-weight: 800;
       white-space: nowrap;
     }
+    .weather-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+    .weather-btn {
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.05);
+      color: #fff;
+      border-radius: 12px;
+      padding: 9px 6px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .weather-btn.active {
+      border-color: var(--gold);
+      background: rgba(245, 196, 81, 0.16);
+    }
+    .weather-sub {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
     .golfer-trait {
       font-size: 11px;
       color: var(--muted);
@@ -350,6 +378,7 @@
         <span class="hole-tag" id="holeTag">HOLE 1/6</span>
         <span class="par-tag" id="parTag">PAR 2</span>
         <span class="golfer-badge" id="golferBadge">🏌️‍♂️ 박프로</span>
+        <span class="golfer-badge" id="weatherBadge">☀️ 맑음</span>
       </div>
       <div class="hud-right">
         <div class="stat-box">
@@ -382,6 +411,9 @@
 
       <div style="text-align:left;font-size:12px;font-weight:800;color:var(--gold);">출전 골퍼 선택</div>
       <div class="golfer-grid" id="golferGrid"></div>
+
+      <div style="text-align:left;font-size:12px;font-weight:800;color:var(--gold);">코스 날씨 선택</div>
+      <div class="weather-grid" id="weatherGrid"></div>
 
       <div class="guide-list">
         <div class="guide-row">
@@ -436,6 +468,19 @@
       { id: "lee", name: "이장타", emoji: "💪", trait: "파워 110% 장타자", shirt: "#b91c1c", hat: "#1e293b", club: "#f87171", powerMul: 1.12, control: 0.95 },
       { id: "choi", name: "최고수", emoji: "🕶️", trait: "싱글 숏게임 마스터", shirt: "#047857", hat: "#0f172a", club: "#34d399", powerMul: 1.02, control: 1.05 }
     ];
+
+    const WEATHERS = [
+      { id: "sunny", name: "☀️ 맑음", sub: "정규 그린" },
+      { id: "windy", name: "💨 강풍", sub: "바람 휘어짐" },
+      { id: "rainy", name: "🌧️ 비", sub: "젖은 그린" }
+    ];
+    let selectedWeather = WEATHERS[0];
+    let windVec = { x: 0, y: 0, arrow: "" };
+    let raindrops = Array.from({ length: 42 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      l: 10 + Math.random() * 10
+    }));
 
     let selectedGolfer = GOLFERS[0];
 
@@ -646,28 +691,30 @@
       playTone(784, 0.07, "triangle", 0.1, 0.05);
     }
 
-    function playHoleResultSound(kind) {
+    function playHoleResultSound(kind, holeNum, strokeCount) {
       playCupRattle();
+      const sWord = strokeCount === 1 ? "1 stroke" : `${strokeCount} strokes`;
+      const prefix = `Hole ${holeNum}, ${sWord}. `;
       if (kind === "holeinone") {
         playCrowdApplause();
         [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.2, "sine", 0.13, 0.1 + i * 0.07));
-        setTimeout(() => speakEn("Unbelievable! Hole in one!", 1.06, 0.95), 300);
+        setTimeout(() => speakEn(`Hole ${holeNum}, hole in one! Unbelievable!`, 1.06, 0.95), 300);
       } else if (kind === "eagle") {
         playCrowdApplause();
         [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.18, "sine", 0.12, 0.1 + i * 0.08));
-        setTimeout(() => speakEn("What a shot! Nice eagle!", 1.05, 0.95), 280);
+        setTimeout(() => speakEn(prefix + "Nice eagle!", 1.05, 0.95), 280);
       } else if (kind === "birdie") {
         playCrowdApplause();
         [587, 740, 880, 1174].forEach((f, i) => playTone(f, 0.16, "sine", 0.12, 0.1 + i * 0.07));
-        setTimeout(() => speakEn("Nice birdie!", 1.05, 0.95), 250);
+        setTimeout(() => speakEn(prefix + "Nice birdie!", 1.05, 0.95), 250);
       } else if (kind === "par") {
         playTone(587, 0.12, "sine", 0.1, 0.12);
         playTone(784, 0.18, "sine", 0.1, 0.21);
-        setTimeout(() => speakEn("Nice par!", 1.03, 0.96), 230);
+        setTimeout(() => speakEn(prefix + "Nice par!", 1.03, 0.96), 230);
       } else {
         playCrowdBoo();
         [440, 392, 349].forEach((f, i) => playTone(f, 0.16, "sine", 0.09, 0.12 + i * 0.12));
-        setTimeout(() => speakEn("Tough break. Next hole!", 1.02, 0.96), 280);
+        setTimeout(() => speakEn(prefix + "Tough break!", 1.02, 0.96), 280);
       }
     }
 
@@ -831,6 +878,21 @@
       });
     }
 
+    function renderWeatherCards() {
+      const grid = el("weatherGrid");
+      grid.innerHTML = "";
+      WEATHERS.forEach((w) => {
+        const b = document.createElement("button");
+        b.className = "weather-btn" + (selectedWeather.id === w.id ? " active" : "");
+        b.innerHTML = `<span>${w.name}</span><span class="weather-sub">${w.sub}</span>`;
+        b.addEventListener("click", () => {
+          selectedWeather = w;
+          renderWeatherCards();
+        });
+        grid.appendChild(b);
+      });
+    }
+
     function loadHole(idx) {
       holeIdx = idx;
       const c = COURSES[idx];
@@ -841,6 +903,17 @@
       strokes = 0;
       holeDone = false;
       particles = [];
+      if (selectedWeather.id === "windy") {
+        const dirs = [
+          { x: 0.032, y: 0, arrow: "→" },
+          { x: -0.032, y: 0, arrow: "←" },
+          { x: 0.024, y: -0.02, arrow: "↗" },
+          { x: -0.024, y: -0.02, arrow: "↖" }
+        ];
+        windVec = dirs[idx % dirs.length];
+      } else {
+        windVec = { x: 0, y: 0, arrow: "" };
+      }
       updateHUD();
       el("hintBar").textContent = c.hint;
     }
@@ -855,6 +928,9 @@
       el("holeTag").textContent = `HOLE ${holeIdx + 1}/${COURSES.length}`;
       el("parTag").textContent = `PAR ${c.par}`;
       el("golferBadge").textContent = `${selectedGolfer.emoji} ${selectedGolfer.name}`;
+      el("weatherBadge").textContent = selectedWeather.id === "windy"
+        ? `💨 ${windVec.arrow}`
+        : selectedWeather.name;
       el("strokesVal").textContent = String(strokes);
 
       const donePar = holeScores.reduce((s, v, i) => s + COURSES[i].par, 0);
@@ -938,6 +1014,10 @@
 
       const steps = 3;
       for (let s = 0; s < steps; s++) {
+        if (selectedWeather.id === "windy" && isMoving()) {
+          ball.vx += windVec.x / steps;
+          ball.vy += windVec.y / steps;
+        }
         ball.x += ball.vx / steps;
         ball.y += ball.vy / steps;
 
@@ -988,7 +1068,7 @@
         }
       }
 
-      let friction = 0.985;
+      let friction = selectedWeather.id === "rainy" ? 0.974 : 0.985;
       for (const sd of c.sand) {
         if (pointInRect(ball.x, ball.y, sd)) {
           friction = 0.912;
@@ -1022,13 +1102,17 @@
       else if (diff === 1) { label = "보기"; emoji = "👍"; kind = "over"; }
       else if (diff >= 2) { label = `+${diff} 오버`; emoji = "😅"; kind = "over"; }
 
-      playHoleResultSound(kind);
+      playHoleResultSound(kind, holeIdx + 1, strokes);
+
+      const donePar = holeScores.reduce((s, v, i) => s + COURSES[i].par, 0);
+      const doneStr = holeScores.reduce((s, v) => s + v, 0);
+      const cumRel = formatRelPar(doneStr - donePar);
 
       setTimeout(() => {
         if (holeIdx + 1 < COURSES.length) {
           el("holeEmoji").textContent = emoji;
           el("holeTitle").textContent = `${holeIdx + 1}번 홀 · ${label}`;
-          el("holeSub").textContent = `${strokes}타 만에 홀인했습니다. (PAR ${c.par})`;
+          el("holeSub").textContent = `이번 홀 ${strokes}타 (PAR ${c.par}) · 현재 누적 ${doneStr}타 (${cumRel})`;
           el("holeModal").classList.remove("hidden");
         } else {
           showFinal();
@@ -1441,6 +1525,24 @@
         ctx.fill();
       }
 
+      // Rainy overlay effect
+      if (selectedWeather.id === "rainy") {
+        ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.42)";
+        ctx.lineWidth = 1.2;
+        raindrops.forEach((r) => {
+          r.y += 6.5;
+          r.x -= 1.2;
+          if (r.y > H) { r.y = -15; r.x = Math.random() * W; }
+          if (r.x < 0) r.x = W;
+          ctx.beginPath();
+          ctx.moveTo(r.x, r.y);
+          ctx.lineTo(r.x - 2, r.y + r.l);
+          ctx.stroke();
+        });
+      }
+
       // Particles
       particles.forEach((p) => {
         ctx.globalAlpha = Math.max(0, p.life);
@@ -1557,6 +1659,7 @@
     });
 
     renderGolferCards();
+    renderWeatherCards();
     loadHole(0);
     loop();
   </script>
