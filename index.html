@@ -570,6 +570,31 @@
       playNoise(1.4, hasWater ? 520 : 340, 0.6, hasWater ? 0.035 : 0.022, 0);
     }
 
+    // Upbeat lounge-jazz background music loop
+    let bgmStep = 0;
+    const BGM_CHORDS = [
+      [261.6, 329.6, 392.0, 493.9], // Cmaj7
+      [220.0, 261.6, 329.6, 392.0], // Am7
+      [293.7, 349.2, 440.0, 523.3], // Dm7
+      [196.0, 246.9, 293.7, 349.2]  // G7
+    ];
+    setInterval(() => {
+      if (!soundOn || !audioCtx || document.hidden || !el("introModal").classList.contains("hidden")) return;
+      const chord = BGM_CHORDS[Math.floor(bgmStep / 4) % BGM_CHORDS.length];
+      const beat = bgmStep % 4;
+      if (beat === 0) {
+        playTone(chord[0] * 0.5, 0.42, "triangle", 0.045, 0);
+        playTone(chord[1], 0.25, "sine", 0.025, 0.02);
+        playTone(chord[2], 0.25, "sine", 0.025, 0.02);
+      } else if (beat === 2) {
+        playTone(chord[3], 0.22, "sine", 0.028, 0);
+        playTone(chord[0] * 0.75, 0.2, "triangle", 0.032, 0.04);
+      } else {
+        playTone(chord[beat % chord.length], 0.14, "sine", 0.018, 0);
+      }
+      bgmStep++;
+    }, 380);
+
     setInterval(() => {
       if (!soundOn || !audioCtx || document.hidden) return;
       if (Math.random() < 0.65) playBirdChirp();
@@ -637,10 +662,33 @@
     }
 
     function playShotSound(pct = 50) {
-      // Cute bubbly golf putt / swing sound without repetitive TTS
-      playTone(220, 0.06, "sine", 0.14, 0);
-      playTone(440 + pct * 2.5, 0.08, "triangle", 0.11, 0.03);
-      playNoise(0.05, 1100, 1.4, 0.08, 0.01);
+      // Punchy impact crack + club whoosh + gallery reaction on strong shots
+      playTone(135, 0.08, "triangle", 0.22, 0);
+      playTone(320 + pct * 2.2, 0.07, "sine", 0.14, 0.02);
+      playNoise(0.08, 1200, 1.1, 0.16, 0.01);
+      if (pct >= 72) {
+        setTimeout(() => playNoise(0.24, 950, 0.9, 0.1, 0), 120);
+      }
+    }
+
+    function playAnimalHitSound() {
+      if (!soundOn) return;
+      playTone(720, 0.09, "triangle", 0.16, 0);
+      playTone(960, 0.12, "triangle", 0.14, 0.07);
+      playCrowdGasp();
+      setTimeout(() => speakEn("Watch out! Wildlife on the course!", 1.05, 0.98), 160);
+    }
+
+    function playFanfare(big = false) {
+      if (!soundOn) return;
+      const notes = big
+        ? [523.3, 523.3, 523.3, 659.3, 587.3, 659.3, 784.0, 1046.5]
+        : [523.3, 659.3, 784.0, 1046.5];
+      const times = big ? [0, 0.12, 0.24, 0.38, 0.56, 0.68, 0.82, 1.02] : [0, 0.11, 0.22, 0.36];
+      notes.forEach((f, i) => {
+        playTone(f, i === notes.length - 1 ? 0.5 : 0.16, "sawtooth", 0.065, times[i]);
+        playTone(f, i === notes.length - 1 ? 0.5 : 0.16, "triangle", 0.11, times[i]);
+      });
     }
 
     function playWaterHazardSound() {
@@ -697,16 +745,16 @@
       const prefix = `Hole ${holeNum}, ${sWord}. `;
       if (kind === "holeinone") {
         playCrowdApplause();
-        [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.2, "sine", 0.13, 0.1 + i * 0.07));
-        setTimeout(() => speakEn(`Hole ${holeNum}, hole in one! Unbelievable!`, 1.06, 0.95), 300);
+        playFanfare(true);
+        setTimeout(() => speakEn(`Hole ${holeNum}, hole in one! Unbelievable!`, 1.06, 0.95), 420);
       } else if (kind === "eagle") {
         playCrowdApplause();
-        [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.18, "sine", 0.12, 0.1 + i * 0.08));
-        setTimeout(() => speakEn(prefix + "Nice eagle!", 1.05, 0.95), 280);
+        playFanfare(true);
+        setTimeout(() => speakEn(prefix + "Nice eagle!", 1.05, 0.95), 400);
       } else if (kind === "birdie") {
         playCrowdApplause();
-        [587, 740, 880, 1174].forEach((f, i) => playTone(f, 0.16, "sine", 0.12, 0.1 + i * 0.07));
-        setTimeout(() => speakEn(prefix + "Nice birdie!", 1.05, 0.95), 250);
+        playFanfare(false);
+        setTimeout(() => speakEn(prefix + "Nice birdie!", 1.05, 0.95), 320);
       } else if (kind === "par") {
         playTone(587, 0.12, "sine", 0.1, 0.12);
         playTone(784, 0.18, "sine", 0.1, 0.21);
@@ -721,11 +769,11 @@
     function playFinalSound(rel) {
       if (rel <= 0) {
         playCrowdApplause();
-        [523, 659, 784, 1046, 784, 1046].forEach((f, i) => playTone(f, 0.18, "sine", 0.13, i * 0.09));
-        setTimeout(() => speakEn("Great round! Under par victory!", 1.05, 0.95), 420);
+        playFanfare(true);
+        setTimeout(() => speakEn("Great round! Under par victory!", 1.05, 0.95), 550);
       } else {
-        [440, 523, 659, 587].forEach((f, i) => playTone(f, 0.16, "sine", 0.1, i * 0.11));
-        setTimeout(() => speakEn("Round complete! Well played!", 1.03, 0.95), 400);
+        playFanfare(false);
+        setTimeout(() => speakEn("Round complete! Well played!", 1.03, 0.95), 450);
       }
     }
 
@@ -893,6 +941,10 @@
       });
     }
 
+    let animal = null;
+    let greenSlope = { x: 0, y: 0 };
+    let lastAnimalHit = 0;
+
     function loadHole(idx) {
       holeIdx = idx;
       const c = COURSES[idx];
@@ -903,6 +955,35 @@
       strokes = 0;
       holeDone = false;
       particles = [];
+
+      // Wild animal surprise on holes 2..6
+      const animals = [
+        { emoji: "🐿️", y: 340, minX: 70, maxX: 300, vx: 1.5 },
+        { emoji: "🦌", y: 175, minX: 65, maxX: 310, vx: -1.8 },
+        { emoji: "🦆", y: 335, minX: 70, maxX: 295, vx: 1.4 },
+        { emoji: "🐇", y: 195, minX: 75, maxX: 300, vx: -1.7 },
+        { emoji: "🦌", y: 210, minX: 185, maxX: 315, vx: 1.6 }
+      ];
+      if (idx >= 1) {
+        const a = animals[(idx - 1) % animals.length];
+        animal = { ...a, x: (a.minX + a.maxX) / 2, r: 14 };
+      } else {
+        animal = null;
+      }
+
+      // Green break slope on holes 3..6
+      if (idx >= 2) {
+        const slopes = [
+          { x: 0.018, y: 0 },
+          { x: -0.018, y: 0 },
+          { x: 0.015, y: 0.01 },
+          { x: -0.02, y: 0.01 }
+        ];
+        greenSlope = slopes[(idx - 2) % slopes.length];
+      } else {
+        greenSlope = { x: 0, y: 0 };
+      }
+
       if (selectedWeather.id === "windy") {
         const dirs = [
           { x: 0.032, y: 0, arrow: "→" },
@@ -994,6 +1075,12 @@
         if (m.x >= m.maxX) { m.x = m.maxX; m.vx *= -1; }
       });
 
+      if (animal) {
+        animal.x += animal.vx;
+        if (animal.x <= animal.minX) { animal.x = animal.minX; animal.vx *= -1; }
+        if (animal.x >= animal.maxX) { animal.x = animal.maxX; animal.vx *= -1; }
+      }
+
       particles.forEach((p) => {
         p.x += p.vx;
         p.y += p.vy;
@@ -1018,11 +1105,30 @@
           ball.vx += windVec.x / steps;
           ball.vy += windVec.y / steps;
         }
+        if ((greenSlope.x !== 0 || greenSlope.y !== 0) && isMoving() && Math.hypot(ball.x - c.cup.x, ball.y - c.cup.y) < 110) {
+          ball.vx += greenSlope.x / steps;
+          ball.vy += greenSlope.y / steps;
+        }
         ball.x += ball.vx / steps;
         ball.y += ball.vy / steps;
 
         c.walls.forEach(collideRect);
         movers.forEach(collideRect);
+
+        // Animal collision surprise
+        if (animal && isMoving()) {
+          const dAni = Math.hypot(ball.x - animal.x, ball.y - animal.y);
+          if (dAni < BALL_R + animal.r && Date.now() - lastAnimalHit > 700) {
+            lastAnimalHit = Date.now();
+            const ang = Math.atan2(ball.y - animal.y, ball.x - animal.x) + (Math.random() - 0.5) * 0.6;
+            const spd = Math.max(3.5, Math.hypot(ball.vx, ball.vy) * 0.9);
+            ball.vx = Math.cos(ang) * spd;
+            ball.vy = Math.sin(ang) * spd;
+            spawnParticles(animal.x, animal.y, "#fde047", 14);
+            playAnimalHitSound();
+            el("hintBar").textContent = `${animal.emoji} 야생 동물과 충돌! 예상치 못한 바운드가 발생했습니다!`;
+          }
+        }
 
         c.boosts.forEach((b) => {
           if (pointInRect(ball.x, ball.y, b)) {
@@ -1443,6 +1549,28 @@
         ctx.fillText("▲▲", b.x + b.w / 2, b.y + b.h / 2 - 2);
         ctx.fillText("BOOST", b.x + b.w / 2, b.y + b.h / 2 + 12);
       });
+
+      // Green slope indicator near cup
+      if (greenSlope.x !== 0 || greenSlope.y !== 0) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        const arrow = greenSlope.x > 0 ? "▶ 경사" : "◀ 경사";
+        ctx.fillText(arrow, c.cup.x, c.cup.y + 30);
+      }
+
+      // Wild animal on course
+      if (animal) {
+        ctx.fillStyle = "rgba(0,0,0,0.3)";
+        ctx.beginPath();
+        ctx.ellipse(animal.x, animal.y + 8, 12, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = "22px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(animal.emoji, animal.x, animal.y);
+        ctx.textBaseline = "alphabetic";
+      }
 
       // Cup
       ctx.fillStyle = "#090d0b";
