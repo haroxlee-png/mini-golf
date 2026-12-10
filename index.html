@@ -491,7 +491,19 @@
       <div class="score-grid" id="finalGrid"></div>
       <button class="btn-share" id="shareResultBtn">📤 내 타수 자랑 &amp; 친구에게 공유하기</button>
       <button class="btn-primary" id="playAgainBtn">✨ 골퍼 다시 고르기</button>
+      <button class="btn-secondary" id="fullExitBtn" style="margin-top:4px;">🚪 완전 종료 (나가기)</button>
       <div class="toast" id="shareToast"></div>
+      <div class="creator-mark">CREATOR · 바다정원 &amp; 태류</div>
+    </div>
+  </div>
+
+  <!-- FULL EXIT MODAL -->
+  <div class="overlay hidden" id="exitModal">
+    <div class="modal">
+      <div style="font-size:40px;">👋</div>
+      <h2>라운드를 완전히 종료했습니다</h2>
+      <p style="line-height:1.6;">모든 음악과 음성이 중지되었습니다.<br>이 창을 닫거나 뒤로 가기를 눌러 나가시면 됩니다.</p>
+      <button class="btn-primary" id="reopenBtn">🔄 새 라운드 시작하기</button>
       <div class="creator-mark">CREATOR · 바다정원 &amp; 태류</div>
     </div>
   </div>
@@ -1991,6 +2003,23 @@
 
     el("playAgainBtn").addEventListener("click", () => {
       el("finalModal").classList.add("hidden");
+      el("introModal").classList.remove("hidden");
+    });
+
+    el("fullExitBtn").addEventListener("click", () => {
+      stopBGM();
+      try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+      holeScores = [];
+      holeIdx = 0;
+      strokes = 0;
+      el("finalModal").classList.add("hidden");
+      el("holeModal").classList.add("hidden");
+      el("exitModal").classList.remove("hidden");
+      try { window.close(); } catch (e) {}
+    });
+
+    el("reopenBtn").addEventListener("click", () => {
+      el("exitModal").classList.add("hidden");
       el("introModal").classList.remove("hidden");
     });
 
