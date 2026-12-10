@@ -599,7 +599,7 @@
       if (!aud.src || !aud.src.endsWith(targetSrc)) {
         aud.src = targetSrc;
       }
-      aud.volume = 0.42;
+      aud.volume = 0.72;
       if (soundOn && !document.hidden) {
         aud.play().catch(() => {});
       } else {
@@ -1206,8 +1206,12 @@
         b.innerHTML = `<span>${s.name}</span><span class="weather-sub">${s.sub}</span>`;
         b.addEventListener("click", () => {
           selectedSeason = s;
-          bgmStep = 0;
           renderSeasonCards();
+          const aud = el("seasonAudio");
+          if (aud) {
+            aud.src = `bgm-${selectedSeason.id}.mp3`;
+            aud.load();
+          }
         });
         grid.appendChild(b);
       });
