@@ -556,29 +556,10 @@
     }
 
     function playShotSound(pct = 50) {
-      playTone(170, 0.09, "triangle", 0.16);
-      playNoise(0.06, 900, 1.2, 0.12);
-      if (pct >= 75) {
-        speakKo(pickOne([
-          "오~ 힘 좋은데요? 나이스 샷!",
-          "크으, 섹시한 풀스윙!",
-          "화이팅! 멀리 날아가라!",
-          "멋지다! 굿샷!"
-        ]), 1.22, 1.0);
-      } else if (pct <= 35) {
-        speakKo(pickOne([
-          "살살~ 부드럽게 가볼까요?",
-          "섬세한 터치~ 좋아요!",
-          "조심조심, 집중해 봐요~"
-        ]), 1.18, 0.94);
-      } else {
-        speakKo(pickOne([
-          "나이스 샷~!",
-          "오~ 자세 좋은데요?",
-          "가자! 화이팅!",
-          "좋아요, 방향 딱 맞았어요~"
-        ]), 1.2, 0.98);
-      }
+      // Cute bubbly golf putt / swing sound without repetitive TTS
+      playTone(220, 0.06, "sine", 0.14, 0);
+      playTone(440 + pct * 2.5, 0.08, "triangle", 0.11, 0.03);
+      playNoise(0.05, 1100, 1.4, 0.08, 0.01);
     }
 
     function playWaterHazardSound() {
@@ -586,105 +567,85 @@
       const ac = ensureAudio();
       if (ac) {
         try {
-          playNoise(0.38, 650, 0.7, 0.24, 0);
-          playNoise(0.28, 1300, 1.1, 0.15, 0.06);
+          playNoise(0.32, 700, 0.7, 0.22, 0);
+          playNoise(0.24, 1300, 1.1, 0.14, 0.06);
           const t0 = ac.currentTime + 0.02;
           const osc = ac.createOscillator();
           const gain = ac.createGain();
           osc.type = "sine";
-          osc.frequency.setValueAtTime(760, t0);
-          osc.frequency.exponentialRampToValueAtTime(240, t0 + 0.45);
-          gain.gain.setValueAtTime(0.12, t0);
-          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.47);
+          osc.frequency.setValueAtTime(820, t0);
+          osc.frequency.exponentialRampToValueAtTime(280, t0 + 0.36);
+          gain.gain.setValueAtTime(0.11, t0);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.38);
           osc.connect(gain);
           gain.connect(ac.destination);
           osc.start(t0);
-          osc.stop(t0 + 0.48);
+          osc.stop(t0 + 0.4);
         } catch (e) {}
       }
       playCrowdBoo();
       setTimeout(() => speakKo(pickOne([
-        "어머! 물에 빠졌어요~ 우우, 한 타 벌타!",
-        "으악, 수영하러 갔네요! 정신 차려요~",
-        "아이고 아까워라~ 화이팅, 다시 쳐 봐요!"
-      ]), 1.24, 1.0), 180);
+        "어머, 빠졌당!",
+        "아잉, 해저드!"
+      ]), 1.38, 1.08), 180);
     }
 
     let lastSandSpeak = 0;
     function playSandSound() {
-      playNoise(0.18, 2200, 1.8, 0.09, 0);
-      if (Date.now() - lastSandSpeak > 2200) {
+      playNoise(0.16, 2200, 1.8, 0.08, 0);
+      if (Date.now() - lastSandSpeak > 2600) {
         lastSandSpeak = Date.now();
-        playCrowdBoo();
         setTimeout(() => speakKo(pickOne([
-          "어머나 모래밭이네~ 화이팅!",
-          "으악 벙커! 힘내서 탈출해 봐요~",
-          "모래에 빠졌어요, 다음 샷 집중!"
-        ]), 1.2, 0.98), 140);
+          "모래다~ 화이팅!",
+          "어머, 벙커예요!"
+        ]), 1.36, 1.06), 120);
       }
     }
 
     function playBoostSound() {
-      playTone(330, 0.1, "sine", 0.1, 0);
-      playTone(494, 0.1, "sine", 0.1, 0.06);
-      playTone(659, 0.15, "sine", 0.12, 0.12);
-      speakKo(pickOne(["우와~ 부스터 가속!", "날아가요~ 멋져요!"]), 1.25, 1.02);
+      playTone(440, 0.08, "sine", 0.11, 0);
+      playTone(587, 0.08, "sine", 0.11, 0.05);
+      playTone(880, 0.14, "sine", 0.12, 0.1);
     }
 
     function playCupRattle() {
-      playTone(520, 0.06, "triangle", 0.1, 0);
-      playTone(680, 0.07, "triangle", 0.1, 0.05);
+      playTone(587, 0.06, "triangle", 0.1, 0);
+      playTone(784, 0.07, "triangle", 0.1, 0.05);
     }
 
     function playHoleResultSound(kind) {
       playCupRattle();
       if (kind === "holeinone") {
         playCrowdApplause();
-        [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.22, "triangle", 0.14, 0.1 + i * 0.08));
-        setTimeout(() => speakKo(pickOne([
-          "와! 홀인원! 오늘 완전 주인공이네요!",
-          "미쳤다! 홀인원! 너무 섹시한 샷이에요!"
-        ]), 1.24, 1.0), 320);
+        [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.2, "sine", 0.13, 0.1 + i * 0.07));
+        setTimeout(() => speakKo("와아! 홀인원! 최고예요!", 1.4, 1.08), 300);
       } else if (kind === "eagle") {
         playCrowdApplause();
-        [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.2, "triangle", 0.13, 0.1 + i * 0.09));
-        setTimeout(() => speakKo(pickOne([
-          "우와! 나이스 이글! 실력 대단한데요?",
-          "이글 성공! 갤러리 난리 났어요!"
-        ]), 1.22, 1.0), 300);
+        [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.18, "sine", 0.12, 0.1 + i * 0.08));
+        setTimeout(() => speakKo("우와! 나이스 이글!", 1.38, 1.08), 280);
       } else if (kind === "birdie") {
         playCrowdApplause();
-        [587, 740, 880, 1174].forEach((f, i) => playTone(f, 0.18, "sine", 0.13, 0.1 + i * 0.08));
-        setTimeout(() => speakKo(pickOne([
-          "나이스 버디! 매력 넘치는 퍼팅이에요~",
-          "우와, 나이스 버디! 기분 최고죠?",
-          "버디 잡았어요! 역시 고수네요~"
-        ]), 1.22, 0.98), 260);
+        [587, 740, 880, 1174].forEach((f, i) => playTone(f, 0.16, "sine", 0.12, 0.1 + i * 0.07));
+        setTimeout(() => speakKo("나이스 버디! 야호!", 1.38, 1.08), 250);
       } else if (kind === "par") {
-        playTone(587, 0.14, "sine", 0.11, 0.12);
-        playTone(784, 0.2, "sine", 0.11, 0.22);
-        setTimeout(() => speakKo(pickOne([
-          "나이스 파! 깔끔해요~",
-          "좋아요, 안정적인 파 세이브!"
-        ]), 1.2, 0.98), 240);
+        playTone(587, 0.12, "sine", 0.1, 0.12);
+        playTone(784, 0.18, "sine", 0.1, 0.21);
+        setTimeout(() => speakKo("나이스 파!", 1.35, 1.06), 230);
       } else {
         playCrowdBoo();
-        [370, 349, 330, 293].forEach((f, i) => playTone(f, 0.18, "triangle", 0.08, 0.12 + i * 0.13));
-        setTimeout(() => speakKo(pickOne([
-          "우우~ 아쉽네요! 다음 홀에서 설욕해요!",
-          "아이고 아깝다~ 화이팅, 다시 갑시다!"
-        ]), 1.18, 0.98), 320);
+        [440, 392, 349].forEach((f, i) => playTone(f, 0.16, "sine", 0.09, 0.12 + i * 0.12));
+        setTimeout(() => speakKo("아까비~ 다음 홀 화이팅!", 1.35, 1.06), 280);
       }
     }
 
     function playFinalSound(rel) {
       if (rel <= 0) {
         playCrowdApplause();
-        [523, 659, 784, 1046, 784, 1046].forEach((f, i) => playTone(f, 0.2, "triangle", 0.14, i * 0.1));
-        setTimeout(() => speakKo("언더파 우승! 오늘 진짜 멋졌어요!"), 450);
+        [523, 659, 784, 1046, 784, 1046].forEach((f, i) => playTone(f, 0.18, "sine", 0.13, i * 0.09));
+        setTimeout(() => speakKo("우승! 너무 잘 치셨어요!", 1.38, 1.06), 420);
       } else {
-        [440, 523, 659, 587].forEach((f, i) => playTone(f, 0.18, "sine", 0.11, i * 0.12));
-        setTimeout(() => speakKo("라운딩 수고하셨습니다! 한 판 더 하실래요?"), 420);
+        [440, 523, 659, 587].forEach((f, i) => playTone(f, 0.16, "sine", 0.1, i * 0.11));
+        setTimeout(() => speakKo("수고하셨어요! 한 판 더?", 1.36, 1.06), 400);
       }
     }
 
