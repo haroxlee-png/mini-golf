@@ -410,6 +410,7 @@
         </div>
         <button class="btn-mini" id="soundBtn">🔊</button>
         <button class="btn-mini" id="resetHoleBtn">재시도</button>
+        <button class="btn-mini" id="endRoundBtn" style="border-color:rgba(248,113,113,0.45);color:#fca5a5;">종료</button>
       </div>
     </div>
 
@@ -477,6 +478,7 @@
       <h2 id="holeTitle">버디!</h2>
       <p id="holeSub">2타 만에 홀인했습니다.</p>
       <button class="btn-primary" id="nextHoleBtn">다음 홀로 이동 →</button>
+      <button class="btn-secondary" id="endAfterHoleBtn" style="margin-top:4px;">여기까지 하고 종료하기</button>
     </div>
   </div>
 
@@ -602,13 +604,16 @@
       return arr[Math.floor(Math.random() * arr.length)];
     }
 
-    function playCrowdApplause() {
+    function playCrowdApplause(big = false) {
       if (!soundOn) return;
-      for (let i = 0; i < 10; i++) {
-        playNoise(0.28, 950 + Math.random() * 1100, 0.8, 0.14, i * 0.065);
+      const count = big ? 22 : 12;
+      for (let i = 0; i < count; i++) {
+        playNoise(0.32, 850 + Math.random() * 1400, 0.75, big ? 0.34 : 0.24, i * 0.055);
       }
-      playTone(523, 0.2, "sine", 0.06, 0.08);
-      playTone(659, 0.25, "sine", 0.06, 0.16);
+      playNoise(0.75, 1100, 0.5, big ? 0.28 : 0.18, 0.05);
+      playTone(523.3, 0.24, "sine", 0.16, 0.06);
+      playTone(659.3, 0.26, "sine", 0.16, 0.14);
+      playTone(784.0, 0.3, "sine", 0.18, 0.22);
     }
 
     function playBirdChirp() {
@@ -672,8 +677,28 @@
 
     function playCrowdBoo() {
       if (!soundOn) return;
-      [240, 215, 195].forEach((f, i) => playTone(f, 0.25, "triangle", 0.08, i * 0.08));
-      playNoise(0.45, 420, 1.2, 0.14, 0.02);
+      // 10x stronger stadium boo + descending trombone "wah-wah-waaaah"
+      playNoise(0.85, 360, 0.7, 0.42, 0);
+      playNoise(0.75, 540, 0.85, 0.34, 0.12);
+      const ac = ensureAudio();
+      if (ac) {
+        try {
+          [220, 196, 174.6, 146.8].forEach((f, idx) => {
+            const t0 = ac.currentTime + idx * 0.22;
+            const osc = ac.createOscillator();
+            const g = ac.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(f, t0);
+            osc.frequency.exponentialRampToValueAtTime(f * 0.84, t0 + (idx === 3 ? 0.48 : 0.2));
+            g.gain.setValueAtTime(0.32, t0);
+            g.gain.exponentialRampToValueAtTime(0.001, t0 + (idx === 3 ? 0.5 : 0.21));
+            osc.connect(g);
+            g.connect(ac._out || ac.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.52);
+          });
+        } catch (e) {}
+      }
     }
 
     function playCrowdGasp() {
@@ -822,25 +847,24 @@
       const sWord = strokeCount === 1 ? "1 stroke" : `${strokeCount} strokes`;
       const prefix = `Hole ${holeNum}, ${sWord}. `;
       if (kind === "holeinone") {
-        playCrowdApplause();
+        playCrowdApplause(true);
         playFanfare(true);
         setTimeout(() => speakEn(`Hole ${holeNum}, hole in one! Unbelievable!`, 1.06, 0.95), 420);
       } else if (kind === "eagle") {
-        playCrowdApplause();
+        playCrowdApplause(true);
         playFanfare(true);
         setTimeout(() => speakEn(prefix + "Nice eagle!", 1.05, 0.95), 400);
       } else if (kind === "birdie") {
-        playCrowdApplause();
+        playCrowdApplause(true);
         playFanfare(false);
         setTimeout(() => speakEn(prefix + "Nice birdie!", 1.05, 0.95), 320);
       } else if (kind === "par") {
-        playTone(587, 0.12, "sine", 0.1, 0.12);
-        playTone(784, 0.18, "sine", 0.1, 0.21);
-        setTimeout(() => speakEn(prefix + "Nice par!", 1.03, 0.96), 230);
+        playCrowdApplause(false);
+        [523.3, 659.3, 784.0, 1046.5].forEach((f, i) => playTone(f, 0.16, "triangle", 0.22, 0.08 + i * 0.07));
+        setTimeout(() => speakEn(prefix + "Nice par!", 1.03, 0.96), 280);
       } else {
         playCrowdBoo();
-        [440, 392, 349].forEach((f, i) => playTone(f, 0.16, "sine", 0.09, 0.12 + i * 0.12));
-        setTimeout(() => speakEn(prefix + "Tough break!", 1.02, 0.96), 280);
+        setTimeout(() => speakEn(prefix + "Tough break!", 1.02, 0.96), 420);
       }
     }
 
@@ -1314,19 +1338,22 @@
     }
 
     function showFinal() {
-      const totalPar = COURSES.reduce((s, c) => s + c.par, 0);
+      const played = holeScores.length;
+      const totalPar = COURSES.slice(0, played).reduce((s, c) => s + c.par, 0);
       const totalStr = holeScores.reduce((s, v) => s + v, 0);
-      const rel = totalStr - totalPar;
+      const rel = played > 0 ? totalStr - totalPar : 0;
       const best = localStorage.getItem("golf_game_best");
-      if (best === null || totalStr < Number(best)) {
+      if (played === COURSES.length && (best === null || totalStr < Number(best))) {
         localStorage.setItem("golf_game_best", String(totalStr));
       }
-      const bestNow = localStorage.getItem("golf_game_best");
+      const bestNow = localStorage.getItem("golf_game_best") || "-";
 
-      el("finalSummary").textContent = `${selectedGolfer.emoji} ${selectedGolfer.name} · 총 ${totalStr}타 (${formatRelPar(rel)}) / 최고 ${bestNow}타`;
+      el("finalSummary").textContent = played > 0
+        ? `${selectedGolfer.emoji} ${selectedGolfer.name} · ${played}홀 총 ${totalStr}타 (${formatRelPar(rel)}) / 최고 ${bestNow}타`
+        : `${selectedGolfer.emoji} ${selectedGolfer.name} · 라운드 종료`;
       el("shareToast").textContent = "";
-      window._lastGolfShare = `⛳ 터치 미니골프 챌린지 6홀 완주!\n${selectedGolfer.emoji} ${selectedGolfer.name} 기록: 총 ${totalStr}타 (${formatRelPar(rel)})\n너도 몇 타 나오는지 쳐 봐!\n${window.location.href}`;
-      playFinalSound(rel);
+      window._lastGolfShare = `⛳ 터치 미니골프 챌린지 ${played}홀 기록!\n${selectedGolfer.emoji} ${selectedGolfer.name}: 총 ${totalStr}타 (${formatRelPar(rel)})\n너도 몇 타 나오는지 쳐 봐!\n${window.location.href}`;
+      if (played > 0) playFinalSound(rel);
       const fg = el("finalGrid");
       fg.innerHTML = "";
       holeScores.forEach((sc, i) => {
@@ -1851,6 +1878,15 @@
 
     el("resetHoleBtn").addEventListener("click", () => {
       loadHole(holeIdx);
+    });
+
+    el("endRoundBtn").addEventListener("click", () => {
+      showFinal();
+    });
+
+    el("endAfterHoleBtn").addEventListener("click", () => {
+      el("holeModal").classList.add("hidden");
+      showFinal();
     });
 
     el("shareResultBtn").addEventListener("click", async () => {
