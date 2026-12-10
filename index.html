@@ -457,7 +457,7 @@
       window.speechSynthesis.onvoiceschanged = pickFemaleVoice;
     }
 
-    function speakKo(text) {
+    function speakKo(text, pitch = 1.2, rate = 0.98) {
       if (!soundOn) return;
       try {
         if ("speechSynthesis" in window) {
@@ -466,11 +466,35 @@
           const u = new SpeechSynthesisUtterance(text);
           u.lang = "ko-KR";
           if (femaleKoVoice) u.voice = femaleKoVoice;
-          u.rate = 1.04;
-          u.pitch = 1.28;
+          u.rate = rate;
+          u.pitch = pitch;
           window.speechSynthesis.speak(u);
         }
       } catch (e) {}
+    }
+
+    function pickOne(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function playCrowdApplause() {
+      if (!soundOn) return;
+      for (let i = 0; i < 6; i++) {
+        playNoise(0.22, 1100 + Math.random() * 900, 0.9, 0.12, i * 0.07);
+      }
+    }
+
+    function playCrowdBoo() {
+      if (!soundOn) return;
+      [240, 215, 195].forEach((f, i) => playTone(f, 0.25, "triangle", 0.08, i * 0.08));
+      playNoise(0.45, 420, 1.2, 0.14, 0.02);
+    }
+
+    function playCrowdGasp() {
+      if (!soundOn) return;
+      playNoise(0.32, 950, 1.4, 0.14, 0);
+      playTone(440, 0.16, "sine", 0.08, 0.02);
+      playTone(392, 0.2, "sine", 0.07, 0.16);
     }
 
     function playTone(freq, dur, type = "sine", vol = 0.1, delay = 0) {
@@ -519,9 +543,30 @@
       } catch (e) {}
     }
 
-    function playShotSound() {
+    function playShotSound(pct = 50) {
       playTone(170, 0.09, "triangle", 0.16);
       playNoise(0.06, 900, 1.2, 0.12);
+      if (pct >= 75) {
+        speakKo(pickOne([
+          "오~ 힘 좋은데요? 나이스 샷!",
+          "크으, 섹시한 풀스윙!",
+          "화이팅! 멀리 날아가라!",
+          "멋지다! 굿샷!"
+        ]), 1.22, 1.0);
+      } else if (pct <= 35) {
+        speakKo(pickOne([
+          "살살~ 부드럽게 가볼까요?",
+          "섬세한 터치~ 좋아요!",
+          "조심조심, 집중해 봐요~"
+        ]), 1.18, 0.94);
+      } else {
+        speakKo(pickOne([
+          "나이스 샷~!",
+          "오~ 자세 좋은데요?",
+          "가자! 화이팅!",
+          "좋아요, 방향 딱 맞았어요~"
+        ]), 1.2, 0.98);
+      }
     }
 
     function playWaterHazardSound() {
@@ -545,17 +590,33 @@
           osc.stop(t0 + 0.48);
         } catch (e) {}
       }
-      speakKo("어머! 해저드예요! 한 타 벌타!");
+      playCrowdBoo();
+      setTimeout(() => speakKo(pickOne([
+        "어머! 물에 빠졌어요~ 우우, 한 타 벌타!",
+        "으악, 수영하러 갔네요! 정신 차려요~",
+        "아이고 아까워라~ 화이팅, 다시 쳐 봐요!"
+      ]), 1.24, 1.0), 180);
     }
 
+    let lastSandSpeak = 0;
     function playSandSound() {
       playNoise(0.18, 2200, 1.8, 0.09, 0);
+      if (Date.now() - lastSandSpeak > 2200) {
+        lastSandSpeak = Date.now();
+        playCrowdBoo();
+        setTimeout(() => speakKo(pickOne([
+          "어머나 모래밭이네~ 화이팅!",
+          "으악 벙커! 힘내서 탈출해 봐요~",
+          "모래에 빠졌어요, 다음 샷 집중!"
+        ]), 1.2, 0.98), 140);
+      }
     }
 
     function playBoostSound() {
       playTone(330, 0.1, "sine", 0.1, 0);
       playTone(494, 0.1, "sine", 0.1, 0.06);
       playTone(659, 0.15, "sine", 0.12, 0.12);
+      speakKo(pickOne(["우와~ 부스터 가속!", "날아가요~ 멋져요!"]), 1.25, 1.02);
     }
 
     function playCupRattle() {
@@ -566,31 +627,52 @@
     function playHoleResultSound(kind) {
       playCupRattle();
       if (kind === "holeinone") {
+        playCrowdApplause();
         [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.22, "triangle", 0.14, 0.1 + i * 0.08));
-        setTimeout(() => speakKo("와! 홀인원! 정말 대단해요!"), 320);
+        setTimeout(() => speakKo(pickOne([
+          "와! 홀인원! 오늘 완전 주인공이네요!",
+          "미쳤다! 홀인원! 너무 섹시한 샷이에요!"
+        ]), 1.24, 1.0), 320);
       } else if (kind === "eagle") {
+        playCrowdApplause();
         [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.2, "triangle", 0.13, 0.1 + i * 0.09));
-        setTimeout(() => speakKo("우와! 나이스 이글!"), 300);
+        setTimeout(() => speakKo(pickOne([
+          "우와! 나이스 이글! 실력 대단한데요?",
+          "이글 성공! 갤러리 난리 났어요!"
+        ]), 1.22, 1.0), 300);
       } else if (kind === "birdie") {
+        playCrowdApplause();
         [587, 740, 880, 1174].forEach((f, i) => playTone(f, 0.18, "sine", 0.13, 0.1 + i * 0.08));
-        setTimeout(() => speakKo("나이스 버디! 멋져요!"), 260);
+        setTimeout(() => speakKo(pickOne([
+          "나이스 버디! 매력 넘치는 퍼팅이에요~",
+          "우와, 나이스 버디! 기분 최고죠?",
+          "버디 잡았어요! 역시 고수네요~"
+        ]), 1.22, 0.98), 260);
       } else if (kind === "par") {
         playTone(587, 0.14, "sine", 0.11, 0.12);
         playTone(784, 0.2, "sine", 0.11, 0.22);
-        setTimeout(() => speakKo("나이스 파!"), 240);
+        setTimeout(() => speakKo(pickOne([
+          "나이스 파! 깔끔해요~",
+          "좋아요, 안정적인 파 세이브!"
+        ]), 1.2, 0.98), 240);
       } else {
+        playCrowdBoo();
         [370, 349, 330, 293].forEach((f, i) => playTone(f, 0.18, "triangle", 0.08, 0.12 + i * 0.13));
-        setTimeout(() => speakKo("아쉽네요, 다음 홀에서 만회해요!"), 320);
+        setTimeout(() => speakKo(pickOne([
+          "우우~ 아쉽네요! 다음 홀에서 설욕해요!",
+          "아이고 아깝다~ 화이팅, 다시 갑시다!"
+        ]), 1.18, 0.98), 320);
       }
     }
 
     function playFinalSound(rel) {
       if (rel <= 0) {
+        playCrowdApplause();
         [523, 659, 784, 1046, 784, 1046].forEach((f, i) => playTone(f, 0.2, "triangle", 0.14, i * 0.1));
-        setTimeout(() => speakKo("언더파 우승! 정말 최고예요!"), 450);
+        setTimeout(() => speakKo("언더파 우승! 오늘 진짜 멋졌어요!"), 450);
       } else {
         [440, 523, 659, 587].forEach((f, i) => playTone(f, 0.18, "sine", 0.11, i * 0.12));
-        setTimeout(() => speakKo("수고하셨습니다! 재미있으셨나요?"), 420);
+        setTimeout(() => speakKo("라운딩 수고하셨습니다! 한 판 더 하실래요?"), 420);
       }
     }
 
@@ -813,6 +895,7 @@
 
     let lastSandSound = 0;
     let lastBoostSound = 0;
+    let lastNearMiss = 0;
 
     function updatePhysics() {
       const c = COURSES[holeIdx];
@@ -883,6 +966,10 @@
         }
 
         const dCup = Math.hypot(ball.x - c.cup.x, ball.y - c.cup.y);
+        if (dCup < CUP_R * 2.1 && dCup >= CUP_R - 1 && Math.hypot(ball.vx, ball.vy) > 1.2 && Date.now() - lastNearMiss > 1800) {
+          lastNearMiss = Date.now();
+          playCrowdGasp();
+        }
         if (dCup < CUP_R - 1 && Math.hypot(ball.vx, ball.vy) < 9.0) {
           holeDone = true;
           ball.x = c.cup.x;
@@ -1287,9 +1374,10 @@
         swingAnim = { active: true, ang, t: 0 };
         ball.vx = Math.cos(ang) * power;
         ball.vy = Math.sin(ang) * power;
+        const pct = Math.round((dist / 130) * 100);
         strokes += 1;
         updateHUD();
-        playShotSound();
+        playShotSound(pct);
       }
       dragStart = null;
       dragCurr = null;
